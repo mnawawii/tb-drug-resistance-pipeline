@@ -1,0 +1,71 @@
+name: CI - TB Drug Resistance Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  unit-tests-and-smoke-pipeline:
+    name: Unit tests + Nextflow test,docker profile
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run validation metric unit tests
+        run: |
+          python3 -m unittest discover -s tests -v
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Nextflow
+        run: |
+          curl -fsSL https://get.nextflow.io | bash
+          sudo mv nextflow /usr/local/bin/nextflow
+          nextflow -version
+
+      - name: Run Nextflow pipeline with test and docker profiles
+        run: |
+          nextflow run main.nf -profile test,docker
+
+      - name: Verify synthetic test outputs (QC pass, rpoB S450L, MultiQC)
+        run: |
+          python3 - <<'EOF'
+          import json
+          from pathlib import Path
+
+          qc_path = Path("results_test/qc/qc_summary.json")
+          tbp_path = Path("results_test/tbprofiler/synthetic_h37rv_rpoB_S450L.results.json")
+          mqc_path = Path("results_test/multiqc/multiqc_report.html")
+
+          assert qc_path.is_file(), f"Missing QC summary: {qc_path}"
+          assert tbp_path.is_file(), f"Missing TB-Profiler JSON: {tbp_path}"
+          assert mqc_path.is_file(), f"Missing MultiQC report: {mqc_path}"
+
+          qc = json.loads(qc_path.read_text())
+          assert qc["passed"] == 1 and qc["failed"] == 0, f"Unexpected QC summary: {qc}"
+
+          tbp = json.loads(tbp_path.read_text())
+          assert tbp["drtype"] == "RR-TB", f"Expected RR-TB, got {tbp['drtype']}"
+          dr_changes = {(v.get("gene_name"), v.get("change")) for v in tbp.get("dr_variants", [])}
+          assert ("rpoB", "p.Ser450Leu") in dr_changes, f"Missing planted rpoB p.Ser450Leu: {dr_changes}"
+          print("CI VERIFICATION PASSED: QC PASS, rpoB p.Ser450Leu detected, MultiQC generated.")
+          EOF
+
+      - name: Upload CI smoke test outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-smoke-results
+          path: |
+            results_test/qc/qc_summary.tsv
+            results_test/collated/tbprofiler.txt
+            results_test/multiqc/multiqc_report.html

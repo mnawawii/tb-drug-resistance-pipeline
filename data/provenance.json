@@ -1,0 +1,134 @@
+{
+  "access_date_utc": "2026-12-26",
+  "disclaimer": "Research project only \u2014 not a clinical diagnostic tool.",
+  "sources": {
+    "cryptic_compendium_paper": {
+      "citation": "The CRyPTIC Consortium (2022). A data compendium associating the genomes of 12,289 Mycobacterium tuberculosis isolates with quantitative resistance phenotypes to 13 antibiotics. PLoS Biology 20(8): e3001721.",
+      "doi": "10.1371/journal.pbio.3001721",
+      "url": "https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.3001721"
+    },
+    "cryptic_reuse_table_url": "https://ftp.ebi.ac.uk/pub/databases/cryptic/release_june2022/reuse/CRyPTIC_reuse_table_20240917.csv",
+    "cryptic_readme_url": "https://ftp.ebi.ac.uk/pub/databases/cryptic/release_june2022/reuse/README",
+    "ena_portal_api_url": "https://www.ebi.ac.uk/ena/portal/api/filereport"
+  },
+  "selection_parameters": {
+    "random_seed": 2026,
+    "core_drugs": [
+      "RIF",
+      "INH",
+      "EMB",
+      "LEV",
+      "MXF"
+    ],
+    "additional_evaluated_drugs": [
+      "AMI"
+    ],
+    "xdr_defining_drugs": [
+      "BDQ",
+      "LZD"
+    ],
+    "required_phenotype_quality": "HIGH",
+    "min_paired_fastq_mb": 40,
+    "max_paired_fastq_mb": 350,
+    "min_nominal_raw_coverage_x": 30.0,
+    "stratum_targets": {
+      "Susceptible": 8,
+      "RR-TB": 5,
+      "MDR-TB": 9,
+      "pre-XDR-TB": 6,
+      "XDR-TB": 2
+    }
+  },
+  "cohort_summary": {
+    "total_samples": 30,
+    "stratum_counts": {
+      "Susceptible": 8,
+      "RR-TB": 5,
+      "MDR-TB": 9,
+      "pre-XDR-TB": 6,
+      "XDR-TB": 2
+    },
+    "unique_cryptic_sites": 8,
+    "site_counts": {
+      "site.04": 4,
+      "site.05": 5,
+      "site.06": 4,
+      "site.08": 4,
+      "site.10": 5,
+      "site.11": 1,
+      "site.14": 5,
+      "site.20": 2
+    },
+    "drug_phenotype_counts": {
+      "rifampicin": {
+        "code": "RIF",
+        "R": 22,
+        "S": 8,
+        "I": 0,
+        "NA": 0,
+        "HIGH_quality": 30
+      },
+      "isoniazid": {
+        "code": "INH",
+        "R": 17,
+        "S": 13,
+        "I": 0,
+        "NA": 0,
+        "HIGH_quality": 30
+      },
+      "ethambutol": {
+        "code": "EMB",
+        "R": 16,
+        "S": 14,
+        "I": 0,
+        "NA": 0,
+        "HIGH_quality": 30
+      },
+      "levofloxacin": {
+        "code": "LEV",
+        "R": 8,
+        "S": 22,
+        "I": 0,
+        "NA": 0,
+        "HIGH_quality": 30
+      },
+      "moxifloxacin": {
+        "code": "MXF",
+        "R": 7,
+        "S": 23,
+        "I": 0,
+        "NA": 0,
+        "HIGH_quality": 30
+      },
+      "amikacin": {
+        "code": "AMI",
+        "R": 6,
+        "S": 24,
+        "I": 0,
+        "NA": 0,
+        "HIGH_quality": 30
+      },
+      "bedaquiline": {
+        "code": "BDQ",
+        "R": 2,
+        "S": 28,
+        "I": 0,
+        "NA": 0,
+        "HIGH_quality": 27
+      },
+      "linezolid": {
+        "code": "LZD",
+        "R": 2,
+        "S": 28,
+        "I": 0,
+        "NA": 0,
+        "HIGH_quality": 19
+      }
+    },
+    "total_fastq_bytes": 8075504584,
+    "total_fastq_gb": 7.52,
+    "mean_sample_mb": 256.7,
+    "min_sample_mb": 80.6,
+    "max_sample_mb": 343.3
+  }
+}

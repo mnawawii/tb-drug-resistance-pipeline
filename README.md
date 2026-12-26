@@ -1,0 +1,145 @@
+# tb-drug-resistance-pipeline
+
+[![CI - TB Drug Resistance Pipeline](https://github.com/mnawawii/tb-drug-resistance-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/mnawawii/tb-drug-resistance-pipeline/actions/workflows/ci.yml)
+
+> **Research Use Only:** This repository is a bioinformatics research and portfolio project built exclusively on public sequencing and phenotypic datasets. It is **not** a validated clinical diagnostic tool and must **not** be used for patient diagnosis or treatment decisions.
+
+## Biological Question
+
+Can a fully containerized, version-pinned whole-genome sequencing (WGS) workflow accurately predict *Mycobacterium tuberculosis* drug resistance across first- and second-line antitubercular drugs compared with quantitative broth microdilution phenotypic drug susceptibility testing (pDST) — and what biological or technical mechanisms plausibly explain remaining genotype–phenotype discordances?
+
+This pipeline processes paired-end Illumina WGS reads from the public **CRyPTIC Consortium** compendium (`n = 30` stratified isolates across 8 global sites) using **Nextflow (DSL2)**, **Docker (BioContainers)**, and **TB-Profiler `7.0.1`** with the pinned **`who_v3`** resistance catalogue (`commit 618cf0ff`), then benchmarks genotypic calls against `HIGH`-quality CRyPTIC pDST across six antibiotics (**rifampicin, isoniazid, ethambutol, levofloxacin, moxifloxacin, and amikacin**).
+
+## Workflow Architecture
+
+```mermaid
+flowchart LR
+    SS["samplesheet.csv<br/>(ENA URLs + MD5)"] --> DL["DOWNLOAD_ENA<br/>(wget + MD5 check)"]
+    TEST["-profile test<br/>(H37Rv rpoB S450L)"] -.-> GEN["GENERATE_TEST_READS<br/>(synthetic PE150)"]
+    DL --> FQC["FASTQC<br/>(Raw read QC)"]
+    DL --> FP["FASTP<br/>(Q20 & adapter trim)"]
+    GEN -.-> FQC
+    GEN -.-> FP
+    FP --> TBP["TBPROFILER_PROFILE<br/>(TB-Profiler 7.0.1 + who_v3<br/>+ samtools depth cov10x)"]
+    TBP --> COL["TBPROFILER_COLLATE<br/>(Cohort matrix)"]
+    TBP --> EQC["EVALUATE_QC<br/>(Flag depth / mapped / cov10x)"]
+    FP --> EQC
+    FQC --> MQC["MULTIQC<br/>(Aggregated QC)"]
+    FP --> MQC
+    TBP --> MQC
+    TBP --> VAL["validate_predictions.py<br/>(Wilson 95% CIs + Discordances)"]
+    EQC --> VAL
+    PH["phenotypes.csv<br/>(CRyPTIC HIGH pDST)"] --> VAL
+    VAL --> REP["generate_report.py<br/>(HTML Report + SVG Figures)"]
+```
+
+## Pinned Containers & Database
+
+| Component | Version / Pin | Container / Source |
+| :--- | :--- | :--- |
+| FastQC | `0.13.0` | `quay.io/biocontainers/fastqc:0.13.0--hdfd78af_0` |
+| fastp | `1.4.0` | `quay.io/biocontainers/fastp:1.4.0--h43da1c4_0` |
+| TB-Profiler | `7.0.1` | `quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0` |
+| TB-Profiler Resistance DB | `who_v3` (commit `618cf0ff`, `2026-03-11`) | Bundled inside `tb-profiler:7.0.1--pyhdfd78af_0`, programmatically asserted at runtime |
+| MultiQC | `1.35` | `quay.io/biocontainers/multiqc:1.35--pyhdfd78af_2` |
+
+### WGS Quality Control Thresholds (`nextflow.config`)
+
+- **`min_mean_depth = 30.0` (median genome depth ≥ 30×)**: Ensures reliable SNP/indel calling and sensitivity to heteroresistant subpopulations (~10% AF ≥ 3 reads) across GC-rich *M. tuberculosis* resistance loci (`rpoB`, `katG`, `embB`, `gyrA`, `rrs`).
+- **`min_pct_mapped = 90.0` (≥ 90% trimmed reads mapped to H37Rv)**: Flags non-tuberculous mycobacteria (NTM), bacterial/host contamination, or poor libraries.
+- **`min_genome_cov_10x = 95.0` (≥ 95% of the 4.41 Mb H37Rv genome covered at ≥ 10×)**: Guards against GC-bias locus dropout causing false-negative calls.
+
+## Quickstart
+
+### Prerequisites
+- **Nextflow** `>= 22.10.0` (Java 17+)
+- **Docker**
+- **Python 3.10+** (standard library only — zero external Python dependencies)
+
+### 1. Clone and Run Fast CI Smoke Test (`-profile test,docker`)
+
+Synthesizes targeted H37Rv paired-end reads containing a planted canonical `rpoB p.Ser450Leu` mutation inside `work/` (no FASTQ files are stored in Git), runs all pipeline stages, and finishes in ~1–2 minutes:
+
+```bash
+git clone https://github.com/mnawawii/tb-drug-resistance-pipeline.git
+cd tb-drug-resistance-pipeline
+python3 -m unittest discover -s tests -v
+nextflow run main.nf -profile test,docker
+```
+
+### 2. Run on the Public 30-Sample CRyPTIC Cohort
+
+Test one real ENA isolate first, then run all 30 isolates using `-resume`:
+
+```bash
+# Process 1 isolate first (verifies ENA download, MD5 check, and full WGS profiling)
+nextflow run main.nf -profile docker --limit 1
+
+# Run full 30-isolate cohort reusing cached tasks (~7.52 GB ENA FASTQ download)
+nextflow run main.nf -profile docker -resume
+```
+
+### 3. Run Validation & Generate HTML Report
+
+```bash
+python3 scripts/validate_predictions.py \
+  --phenotypes phenotypes.csv \
+  --tbprofiler-dir results/tbprofiler \
+  --qc-json results/qc/qc_summary.json \
+  --outdir results/validation
+
+python3 scripts/generate_report.py \
+  --phenotypes phenotypes.csv \
+  --provenance data/provenance.json \
+  --qc-json results/qc/qc_summary.json \
+  --qc-tsv results/qc/qc_summary.tsv \
+  --validation-json results/validation/validation_summary.json \
+  --validation-dir results/validation \
+  --tbprofiler-dir results/tbprofiler \
+  --outdir report
+```
+
+## Public Data Sources (Accessed `2026-12-26`)
+
+- **CRyPTIC Compendium Release Table**: `https://ftp.ebi.ac.uk/pub/databases/cryptic/release_june2022/reuse/CRyPTIC_reuse_table_20240917.csv` (12,287 isolates; [README](https://ftp.ebi.ac.uk/pub/databases/cryptic/release_june2022/reuse/README)).
+- **Paired Illumina FASTQ URLs & MD5 Checksums**: Verified per run via the **ENA Portal API** (`https://www.ebi.ac.uk/ena/portal/api/filereport`).
+- **Cohort Selection**: Reproducibly stratified (`scripts/select_cohort.py`, `SEED = 2026`) into **8 Susceptible**, **5 RR-TB**, **9 MDR-TB**, **6 pre-XDR-TB**, and **2 XDR-TB** isolates across **8 CRyPTIC laboratory sites**, requiring `HIGH`-quality binary `S`/`R` phenotypes across all 6 evaluated drugs. Provenance is recorded in [`data/provenance.json`](data/provenance.json).
+
+## Validation Results (`n = 29` QC-Passing Isolates)
+
+- **QC outcome**: **29 / 30** isolates passed all thresholds (`34×–132×` median depth, `99.28%–99.86%` mapped, `96.06%–99.54%` genome breadth ≥ 10×). **1 / 30** isolate (**`ERR2184327`**, `Susceptible`, `lineage4.3.2`) failed `LOW_GENOME_COV_10X` (`87.29%` ≥ 10× genome breadth, `63.05%` GC, `150` missing resistance positions) due to GC-bias dropout and was excluded from primary validation (`n_excluded_qc = 1`, `n_excluded_phenotype = 0`).
+- **Overall concordance**: **155 / 174 (89.08%)** across all 6 drugs (`19` discordant pairs across `6` unique isolates).
+- Full interactive report and figures: [`report/tb_resistance_report.html`](report/tb_resistance_report.html) and [`report/figures/`](report/figures/).
+
+| Drug | `n` (R / S) | TP | TN | FP | FN | Sensitivity % (95% Wilson CI) | Specificity % (95% Wilson CI) | PPV % (95% Wilson CI) | NPV % (95% Wilson CI) |
+| :--- | :---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | :---: |
+| **Rifampicin** | 29 (22 / 7) | 21 | 5 | 2 | 1 | **95.45** (78.20–99.19) | **71.43** (35.89–91.78) | **91.30** (73.20–97.58) | **83.33** (43.65–96.99) |
+| **Isoniazid** | 29 (17 / 12) | 16 | 10 | 2 | 1 | **94.12** (73.02–98.95) | **83.33** (55.20–95.30) | **88.89** (67.20–96.90) | **90.91** (62.26–98.38) |
+| **Ethambutol** | 29 (16 / 13) | 14 | 12 | 1 | 2 | **87.50** (63.98–96.50) | **92.31** (66.69–98.63) | **93.33** (70.18–98.81) | **85.71** (60.06–95.99) |
+| **Levofloxacin** | 29 (8 / 21) | 7 | 19 | 2 | 1 | **87.50** (52.91–97.76) | **90.48** (71.09–97.35) | **77.78** (45.26–93.68) | **95.00** (76.39–99.11) |
+| **Moxifloxacin** | 29 (7 / 22) | 6 | 19 | 3 | 1 | **85.71** (48.69–97.43) | **86.36** (66.67–95.25) | **66.67** (35.42–87.94) | **95.00** (76.39–99.11) |
+| **Amikacin** | 29 (6 / 23) | 4 | 22 | 1 | 2 | **66.67** (30.00–90.32) | **95.65** (79.01–99.23) | **80.00** (37.55–96.38) | **91.67** (74.15–97.68) |
+
+### Key Discordant Case Findings (Hypotheses)
+- **Pan-drug inversions (12 / 19 discordant pairs)**: `ERR4796869` (6/6 FP — phenotypically pan-susceptible yet carrying `AF = 1.00` canonical mutations across `rpoB`, `katG`, `inhA`, `embB`, `gyrA`) and `ERR4809063` (6/6 FN — phenotypically high-MIC XDR-TB yet completely wild-type at `94×` depth). *Hypothesis*: sample swap / tube mislabeling between pDST plating and WGS library prep.
+- **Sub-clonal / sub-threshold heteroresistance (4 / 19 pairs)**: `ERR4813274` (`132×`) carried `rpoB p.Ser450Leu` at `19.9%` AF and `inhA c.-777C>T` at `13.0%` AF despite susceptible MICs; `ERR4813953` (mixed `lineage4.1.2.1;lineage4.3.3` infection, EMB `8.0 mg/L` R) carried canonical `embB p.Gln497Arg` at **`9.18%` AF** (`98×` depth) in `qc_fail_variants`, just below TB-Profiler's default `10%` AF threshold.
+- **Borderline fluoroquinolone MICs near ECOFF (3 / 19 pairs)**: `ERR4798358` (`gyrA p.Ala90Val`, AF `1.00`, LEV `0.5 mg/L` / MXF `0.25 mg/L`) and `ERR4797695` (`gyrA p.Asp94His`, AF `1.00`, LEV `2.0 mg/L` R / MXF `1.0 mg/L` S right on the `1.0 mg/L` ECOFF).
+
+## Limitations
+
+1. **Small, resistance-enriched sample set (`n = 29` evaluated)**: Stratified enrichment for MDR/RR/pre-XDR/XDR isolates means **PPV and NPV do not reflect real-world clinical prevalence**, and 95% Wilson confidence intervals are wide (particularly for drugs with fewer resistant samples such as LEV, MXF, and AMI).
+2. **CRyPTIC–WHO catalogue data overlap**: Public CRyPTIC Consortium isolates contributed substantially to training the WHO *M. tuberculosis* mutation catalogues (`v1`/`v2`/`v3`) embedded in TB-Profiler (`who_v3`). Sensitivity and specificity observed here may therefore be optimistic relative to an independent prospective clinical cohort.
+3. **Phenotypic reference & pre-analytical variability**: Binary ECOFF cutoffs compress continuous MIC distributions, creating expected discordance for low-level resistance variants straddling the ECOFF, while rare culture–WGS sample swaps can disproportionately impact small-cohort summary metrics.
+
+## Citations
+
+1. The CRyPTIC Consortium (2022). *A data compendium associating the genomes of 12,289 Mycobacterium tuberculosis isolates with quantitative resistance phenotypes to 13 antibiotics*. **PLoS Biology**, 20(8): e3001721. https://doi.org/10.1371/journal.pbio.3001721
+2. The CRyPTIC Consortium (2022). *Epidemiological cutoff values for a 96-well broth microdilution plate for high-throughput research antibiotic susceptibility testing of M. tuberculosis*. **European Respiratory Journal**, 60: 2200239. https://doi.org/10.1183/13993003.00239-2022
+3. World Health Organization (2026). *Catalogue of mutations in Mycobacterium tuberculosis complex and their association with drug resistance, 3rd ed.* https://www.who.int/publications/i/item/9789240124653 (2nd ed., 2023, ISBN 978-92-4-008241-0: https://www.who.int/publications/i/item/9789240082410)
+4. Phelan JE, O'Sullivan DM, Machado D, et al. (2019). *Integrating informatics tools and portable sequencing technology for rapid detection of resistance to anti-tuberculous drugs*. **Genome Medicine**, 11(1): 41. https://pmc.ncbi.nlm.nih.gov/articles/PMC6591855/
+5. Di Tommaso P, Chatzou M, Floden EW, Barja PP, Palumbo E, Notredame C (2017). *Nextflow enables reproducible computational workflows*. **Nature Biotechnology**, 35(4): 316–319. https://doi.org/10.1038/nbt.3820
+6. Wilson EB (1927). *Probable inference, the law of succession, and statistical inference*. **Journal of the American Statistical Association**, 22(158): 209–212. https://doi.org/10.1080/01621459.1927.10502953
+
+## License
+
+Released under the [MIT License](LICENSE).

@@ -1,0 +1,45 @@
+# Nextflow runtime & work artifacts
+work/
+.nextflow/
+.nextflow.log*
+
+# Raw sequencing & alignment files (NEVER commit FASTQ/BAM or large intermediates)
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.bam
+*.bam.bai
+*.cram
+*.cram.crai
+*.sam
+*.bcf
+*.bcf.csi
+
+# Cached external downloads & raw pipeline results
+data_cache/
+results/
+results_test/
+pipeline_full.*
+
+# Python
+__pycache__/
+*.pyc
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Credentials & environment files
+.env
+.env.*
+*.pem
+*.key
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
