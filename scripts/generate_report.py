@@ -141,9 +141,9 @@ def build_lineage_svg(samples: list[dict[str, Any]]) -> str:
     main_counts = Counter(s.get("main_lineage") or "NA" for s in samples)
     items = sub_counts.most_common()
 
-    w = 760
+    w = 820
     row_h = 26
-    mt, mb, ml, mr = 46, 30, 195, 70
+    mt, mb, ml, mr = 46, 30, 265, 70
     h = mt + mb + len(items) * row_h
     pw = w - ml - mr
     max_n = max((n for _, n in items), default=1)
@@ -296,9 +296,9 @@ def build_heatmap_svg(
 
 def build_performance_svg(metrics_by_drug: dict[str, dict[str, Any]]) -> str:
     """Forest/interval plot of Sensitivity and Specificity with 95% Wilson CIs per drug."""
-    w = 760
+    w = 800
     row_h = 46
-    ml, mr, mt, mb = 120, 150, 48, 44
+    ml, mr, mt, mb = 160, 155, 48, 44
     h = mt + mb + len(PRIMARY_DRUGS) * row_h
     pw = w - ml - mr
 
