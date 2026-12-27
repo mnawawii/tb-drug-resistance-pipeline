@@ -13,6 +13,7 @@ include { INTERPRET_RESISTANCE                                                  
 include { DETECT_HETERORESISTANCE                                                                                                                  } from './modules/detect_heteroresistance'
 include { PHYLOGENY_CLUSTERING                                                                                                                     } from './subworkflows/local/phylogeny_clustering/main'
 include { BUILD_MANIFESTS                                                                                                                          } from './modules/build_manifests'
+include { GENERATE_REPORTS                                                                                                                         } from './modules/generate_reports'
 include { PLOT_PHYLOGENY                                                                                                                           } from './modules/plot_phylogeny'
 include { VALIDATE_PDST                                                                                                                            } from './modules/validate_pdst'
 
@@ -280,7 +281,15 @@ workflow {
         ch_build_script
     )
 
-    // 9. Reproducible annotated phylogeny & SNP-distance heatmap SVGs (runs automatically when treefile is produced)
+    // 9. Manifest-only sample-level & batch-level HTML (print-to-PDF) report generation
+    ch_report_script = Channel.value(file("${projectDir}/scripts/generate_manifest_reports.py", checkIfExists: true))
+    GENERATE_REPORTS(
+        BUILD_MANIFESTS.out.batch_manifest,
+        ch_contracts_dir,
+        ch_report_script
+    )
+
+    // 10. Reproducible annotated phylogeny & SNP-distance heatmap SVGs (runs automatically when treefile is produced)
     if (params.run_phylogeny) {
         ch_plot_script = Channel.value(file("${projectDir}/scripts/plot_phylogeny_and_clusters.py", checkIfExists: true))
         PLOT_PHYLOGENY(

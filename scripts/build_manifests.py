@@ -416,7 +416,7 @@ def build_manifests(
                 "bam": f"results/aligned/{sid}.bam" if status != "FAIL" else None,
                 "bam_index": f"results/aligned/{sid}.bam.bai" if status != "FAIL" else None,
                 "tbprofiler_json": tbp_artifact,
-                "report": None,
+                "report": f"results/reports/samples/{sid}.report.html",
             },
         }
         sample_manifests.append(manifest)
@@ -454,7 +454,7 @@ def build_manifests(
         "samples": sample_manifests,
         "artifacts": {
             "multiqc_report": "results/multiqc/multiqc_report.html",
-            "batch_report": None,
+            "batch_report": f"results/reports/batch_{batch_id}.report.html",
             "collated_summary": (
                 "results/collated/tbprofiler.txt" if (qc_counts["PASS"] + qc_counts["WARN"]) > 0 else None
             ),
@@ -571,7 +571,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--versions-dir", type=Path, default=None)
     parser.add_argument("--contracts-dir", type=Path, required=True)
     parser.add_argument("--pipeline-name", default="tb-drug-resistance-pipeline")
-    parser.add_argument("--pipeline-version", default="1.6.0")
+    parser.add_argument("--pipeline-version", default="1.7.0")
     parser.add_argument("--nextflow-version", default="26.10.9")
     parser.add_argument("--batch-id", default="BATCH-DEFAULT")
     parser.add_argument("--out-manifests-dir", type=Path, required=True)
