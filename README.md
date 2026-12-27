@@ -36,8 +36,10 @@ flowchart LR
     QCG -->|"PASS / WARN"| TBP["TBPROFILER_PROFILE<br/>(TB-Profiler 7.0.1 + who_v3<br/>retains BAM/BAI & VCF.gz/TBI)"]
     QCG -->|"FAIL bypasses interpretation"| MAN["BUILD_MANIFESTS<br/>(Per-sample & batch Results Manifest v1<br/>+ in-pipeline schema validation)"]
     TBP -->|"VCF + JSON"| INT["INTERPRET_RESISTANCE<br/>(Independent WHO v3 VCF re-annotation<br/>+ side-by-side TB-Profiler comparison)"]
+    TBP -->|"BAM + JSON"| HET["DETECT_HETERORESISTANCE<br/>(FreeBayes pooled-continuous 3%–25% AF<br/>exploratory flags; S/R calls unchanged)"]
     TBP --> COL["TBPROFILER_COLLATE<br/>(Cohort matrix)"]
     TBP --> MAN
+    HET --> MAN
     FQC --> MQC
     FP --> MQC
     QCG --> MQC
@@ -127,6 +129,20 @@ python3 scripts/run_validation_and_figures.py \
 ```
 
 See [`docs/validation_methodology.md`](docs/validation_methodology.md) for the calling/interpretation boundary, ternary `U` (WHO Group 3) sensitivity policy, and statistical limitations.
+
+### 4. Exploratory Heteroresistance Screening & Detection-Limit Benchmark
+
+`DETECT_HETERORESISTANCE` (`freebayes --pooled-continuous` over `who_v3/genes.bed` + `scripts/detect_heteroresistance.py`) screens QC-passing BAMs for WHO Group 1/2 resistance variants in the configurable minority window (`3% ≤ AF < 25%`, `depth ≥ 30×`, `alt ≥ 3`, `SAF ≥ 1` & `SAR ≥ 1`) and populates `heteroresistance_flags` in Results Manifest v1 **without** altering primary `S`/`R`/`U` calls.
+
+```bash
+# Re-run the 15-condition synthetic spike-in detection-limit benchmark in Docker (0%, 2%, 5%, 9.2%, 10%, 20% AF)
+python3 scripts/benchmark_heteroresistance.py
+
+# Summarize exploratory heteroresistance linkage across the 19 committed CRyPTIC discordant pairs
+python3 scripts/analyze_heteroresistance_discordance.py
+```
+
+See [`docs/heteroresistance_methodology.md`](docs/heteroresistance_methodology.md) and [`docs/baselines/heteroresistance_spikein_benchmark.tsv`](docs/baselines/heteroresistance_spikein_benchmark.tsv) for empirical detection limits (5% AF reliably detected at `≥ 100×` depth, rejected at `50×` and on single-strand artifacts) and honest exploratory framing.
 
 ## Public Data Sources (Accessed `2026-12-26`)
 
