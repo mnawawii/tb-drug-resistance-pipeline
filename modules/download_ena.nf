@@ -156,3 +156,72 @@ PYEOF
     md5sum -c ${sample_id}.expected.md5 > ${sample_id}.md5.verified.txt
     """
 }
+
+process GENERATE_CONTAMINATED_TEST_READS {
+    tag "${sample_id}"
+    label 'process_low'
+    container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659aa9bc30c161445ef70f6afef2a7e75c4fc678ef793dd46195dec2c38f'
+
+    input:
+    val sample_id
+
+    output:
+    tuple val(sample_id), path("${sample_id}_R{1,2}.fastq.gz"), emit: reads
+
+    script:
+    """
+    set -euo pipefail
+
+    python3 - <<'PYEOF'
+import gzip
+from pathlib import Path
+import random
+
+rng = random.Random(2027)
+comp = str.maketrans("ACGTNacgtn", "TGCANtgcan")
+def rc(s: str) -> str:
+    return s.translate(comp)[::-1]
+
+# Build identical 20 kb non-MTB decoy contig (cross-language LCG, seed=9001)
+state = 9001
+bases = ("A", "C", "G", "T")
+decoy_chars = []
+for _ in range(20000):
+    state = (state * 1103515245 + 12345) & 0x7fffffff
+    decoy_chars.append(bases[(state >> 16) & 3])
+decoy_seq = "".join(decoy_chars)
+
+# Load small slice of H37Rv target sequence so sample has 40% MTB + 60% non-MTB contaminant
+fasta = Path("/usr/local/share/tbprofiler/${params.tbprofiler_db}/genome.fasta")
+seq_parts = []
+with fasta.open() as fh:
+    for line in fh:
+        if not line.startswith(">"):
+            seq_parts.append(line.strip())
+h37rv_slice = "".join(seq_parts)[759000:764000]
+
+read_len = 150
+insert_len = 350
+qual = "I" * read_len
+
+with (
+    gzip.GzipFile(filename="${sample_id}_R1.fastq.gz", mode="wb", mtime=0) as gz1,
+    gzip.GzipFile(filename="${sample_id}_R2.fastq.gz", mode="wb", mtime=0) as gz2,
+):
+    pair_id = 0
+    for _ in range(400):
+        pair_id += 1
+        start = rng.randint(0, len(h37rv_slice) - insert_len)
+        frag = h37rv_slice[start : start + insert_len]
+        gz1.write(f"@${sample_id}:{pair_id}/1\\n{frag[:read_len]}\\n+\\n{qual}\\n".encode("ascii"))
+        gz2.write(f"@${sample_id}:{pair_id}/2\\n{rc(frag[-read_len:])}\\n+\\n{qual}\\n".encode("ascii"))
+    for _ in range(600):
+        pair_id += 1
+        start = rng.randint(0, len(decoy_seq) - insert_len)
+        frag = decoy_seq[start : start + insert_len]
+        gz1.write(f"@${sample_id}:{pair_id}/1\\n{frag[:read_len]}\\n+\\n{qual}\\n".encode("ascii"))
+        gz2.write(f"@${sample_id}:{pair_id}/2\\n{rc(frag[-read_len:])}\\n+\\n{qual}\\n".encode("ascii"))
+PYEOF
+    """
+}
+
