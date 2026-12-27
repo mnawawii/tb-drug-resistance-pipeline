@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mnawawii/tb-drug-resistance-pipeline/blob/main/docs/contracts/samplesheet.v1.schema.json",
+  "title": "TB Genomics Portfolio Samplesheet v1 Schema",
+  "description": "Schema for validating Samplesheet v1 CSV rows consumed by nf-variant-calling, tb-drug-resistance-pipeline, and exported by lims-simulation. Compatible with nf-schema (array of row objects).",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "required": [
+      "sample_id",
+      "fastq_1",
+      "platform",
+      "assay",
+      "batch_id"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "sample_id": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{2,63}$",
+        "not": {
+          "pattern": "(19|20)[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])"
+        },
+        "description": "Pseudonymous sample identifier (e.g., ENA run accession ERR2184327, LIMS code S-26-0001, or synthetic ID SYN-TB-0001). Must start with an ASCII letter, use only letters/digits/hyphen/underscore, and never contain spaces, emails, patient names, or YYYYMMDD dates of birth."
+      },
+      "fastq_1": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^(https?://|ftp://|[^\\s]+).+\\.(fastq|fq)(\\.gz)?$",
+        "description": "Local path or HTTP(S)/FTP URL to Read 1 FASTQ file (or single-end FASTQ for Nanopore)."
+      },
+      "fastq_2": {
+        "type": ["string", "null"],
+        "pattern": "^(|(https?://|ftp://|[^\\s]+).+\\.(fastq|fq)(\\.gz)?)$",
+        "description": "Local path or HTTP(S)/FTP URL to Read 2 FASTQ file. Required when platform is 'illumina'; must be empty or null for single-end 'nanopore'."
+      },
+      "platform": {
+        "type": "string",
+        "enum": ["illumina", "nanopore"],
+        "description": "Sequencing platform."
+      },
+      "assay": {
+        "type": "string",
+        "enum": ["wgs", "tngs_amplicon"],
+        "description": "Sequencing assay type (whole-genome sequencing or targeted NGS amplicon panel)."
+      },
+      "batch_id": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$",
+        "description": "Sequencing batch or run identifier grouping samples processed together."
+      },
+      "collection_date": {
+        "type": ["string", "null"],
+        "pattern": "^(|[0-9]{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)$",
+        "description": "Optional specimen collection date in ISO 8601 format (YYYY-MM-DD or coarsened YYYY-MM for de-identification)."
+      },
+      "pdst_file": {
+        "type": ["string", "null"],
+        "pattern": "^(|[^\\s]+\\.(csv|tsv))$",
+        "description": "Optional path to a phenotypic DST (pDST) table (CSV or TSV) for downstream validation."
+      },
+      "fastq_1_md5": {
+        "type": ["string", "null"],
+        "pattern": "^(|[a-f0-9]{32})$",
+        "description": "Optional lowercase 32-character MD5 checksum for fastq_1 (used for ENA/remote downloads)."
+      },
+      "fastq_2_md5": {
+        "type": ["string", "null"],
+        "pattern": "^(|[a-f0-9]{32})$",
+        "description": "Optional lowercase 32-character MD5 checksum for fastq_2 (used for ENA/remote downloads)."
+      }
+    }
+  }
+}

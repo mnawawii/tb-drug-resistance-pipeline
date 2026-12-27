@@ -1,0 +1,154 @@
+{
+  "schema_version": "1.0.0",
+  "disclaimer": "Research use only — synthetic example manifest conforming to Results Manifest v1; not a validated clinical diagnostic tool.",
+  "sample_id": "SYN-TB-0001",
+  "batch_id": "BATCH-2026-01",
+  "platform": "illumina",
+  "assay": "wgs",
+  "generated_at_utc": "2026-12-27T07:00:00Z",
+  "pipeline_name": "tb-drug-resistance-pipeline",
+  "pipeline_version": "1.0.0",
+  "tool_versions": {
+    "nextflow": "26.10.9",
+    "fastqc": "0.13.0--hdfd78af_0",
+    "fastp": "1.4.0--h43da1c4_0",
+    "tb_profiler": "7.0.1--pyhdfd78af_0",
+    "samtools": "1.22.1",
+    "multiqc": "1.35--pyhdfd78af_2"
+  },
+  "reference": {
+    "name": "Mycobacterium tuberculosis H37Rv",
+    "accession": "NC_000962.3",
+    "length_bp": 4411532,
+    "sha256": null
+  },
+  "catalogue": {
+    "name": "WHO MTB Mutation Catalogue",
+    "version": "who_v3",
+    "commit": "618cf0ff",
+    "release_date": "2026-03-11"
+  },
+  "qc": {
+    "status": "PASS",
+    "reasons": [],
+    "metrics": {
+      "mean_depth": 106.65,
+      "median_depth": 108.0,
+      "breadth_10x_pct": 99.03,
+      "pct_mapped": 99.6,
+      "contamination_estimate_pct": 0.4,
+      "contamination_method": "synthetic_example",
+      "q30_rate_pct": 90.29,
+      "gc_content_pct": 64.58
+    }
+  },
+  "lineage": {
+    "main_lineage": "lineage4",
+    "sub_lineage": "lineage4.1.2.1;lineage4.3.3",
+    "mixed_infection": true,
+    "supporting_lineages": ["lineage4.1.2.1", "lineage4.3.3"]
+  },
+  "dr_type": "MDR-TB",
+  "resistance": [
+    {
+      "drug_code": "RIF",
+      "drug_name": "rifampicin",
+      "call": "R",
+      "supporting_variants": [
+        {
+          "gene": "rpoB",
+          "locus_tag": "Rv0667",
+          "hgvs": "p.Ser450Leu",
+          "nucleotide_change": "c.1349C>T",
+          "variant_type": "missense_variant",
+          "allele_frequency": 0.99,
+          "depth": 102,
+          "who_confidence_grade": "Assoc w R",
+          "filter": "pass"
+        }
+      ],
+      "interpretation_note": "Canonical WHO Group 1 RRDR resistance mutation."
+    },
+    {
+      "drug_code": "INH",
+      "drug_name": "isoniazid",
+      "call": "R",
+      "supporting_variants": [
+        {
+          "gene": "katG",
+          "locus_tag": "Rv1908c",
+          "hgvs": "p.Ser315Thr",
+          "nucleotide_change": "c.944G>C",
+          "variant_type": "missense_variant",
+          "allele_frequency": 1.0,
+          "depth": 95,
+          "who_confidence_grade": "Assoc w R",
+          "filter": "pass"
+        }
+      ],
+      "interpretation_note": "High-level isoniazid resistance."
+    },
+    {
+      "drug_code": "EMB",
+      "drug_name": "ethambutol",
+      "call": "S",
+      "supporting_variants": [],
+      "interpretation_note": "No WHO Group 1/2 variant above 10% AF threshold; see heteroresistance_flags."
+    },
+    {
+      "drug_code": "LEV",
+      "drug_name": "levofloxacin",
+      "call": "S",
+      "supporting_variants": [],
+      "interpretation_note": null
+    },
+    {
+      "drug_code": "MXF",
+      "drug_name": "moxifloxacin",
+      "call": "S",
+      "supporting_variants": [],
+      "interpretation_note": null
+    },
+    {
+      "drug_code": "AMI",
+      "drug_name": "amikacin",
+      "call": "U",
+      "supporting_variants": [
+        {
+          "gene": "rrs",
+          "locus_tag": "MTB000019",
+          "hgvs": "n.-187C>T",
+          "nucleotide_change": "n.-187C>T",
+          "variant_type": "non_coding_transcript_exon_variant",
+          "allele_frequency": 1.0,
+          "depth": 152,
+          "who_confidence_grade": "Uncertain significance",
+          "filter": "pass"
+        }
+      ],
+      "interpretation_note": "WHO Group 3 variant only; mapped to S in binary pDST benchmarking."
+    }
+  ],
+  "heteroresistance_flags": [
+    {
+      "drug_code": "EMB",
+      "gene": "embB",
+      "hgvs": "p.Gln497Arg",
+      "allele_frequency": 0.0918,
+      "depth": 98,
+      "who_confidence_grade": "Assoc w R",
+      "source": "qc_fail_variants",
+      "note": "Sub-threshold minority allele (9.18% AF) below default 10% TB-Profiler calling cutoff; does not alter primary S call."
+    }
+  ],
+  "cluster": null,
+  "artifacts": {
+    "multiqc_report": "results/multiqc/multiqc_report.html",
+    "vcf": "results/variants/SYN-TB-0001.filtered.vcf.gz",
+    "vcf_index": "results/variants/SYN-TB-0001.filtered.vcf.gz.tbi",
+    "bam": "results/aligned/SYN-TB-0001.sorted.bam",
+    "bam_index": "results/aligned/SYN-TB-0001.sorted.bam.bai",
+    "tbprofiler_json": "results/tbprofiler/SYN-TB-0001.results.json",
+    "report": "report/samples/SYN-TB-0001.html"
+  }
+}

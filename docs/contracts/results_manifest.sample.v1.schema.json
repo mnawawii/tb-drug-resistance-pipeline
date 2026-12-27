@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mnawawii/tb-drug-resistance-pipeline/blob/main/docs/contracts/results_manifest.sample.v1.schema.json",
+  "title": "TB Genomics Portfolio Per-Sample Results Manifest v1 Schema",
+  "description": "Versioned JSON contract emitted for every sample processed by the TB genomics workflow and consumed by validation, report generation, LIMS import, and the portfolio dashboard.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "disclaimer",
+    "sample_id",
+    "batch_id",
+    "platform",
+    "assay",
+    "generated_at_utc",
+    "pipeline_name",
+    "pipeline_version",
+    "tool_versions",
+    "reference",
+    "catalogue",
+    "qc",
+    "lineage",
+    "resistance",
+    "heteroresistance_flags",
+    "cluster",
+    "artifacts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "disclaimer": {
+      "type": "string",
+      "minLength": 20,
+      "description": "Mandatory research-use-only, non-diagnostic disclaimer."
+    },
+    "sample_id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{2,63}$",
+      "not": {
+        "pattern": "(19|20)[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])"
+      }
+    },
+    "batch_id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$"
+    },
+    "platform": {
+      "type": "string",
+      "enum": ["illumina", "nanopore"]
+    },
+    "assay": {
+      "type": "string",
+      "enum": ["wgs", "tngs_amplicon"]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "pipeline_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pipeline_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][A-Za-z0-9.-]+)?$"
+    },
+    "tool_versions": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "reference": {
+      "type": "object",
+      "required": ["name", "accession", "length_bp"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "accession": { "type": "string", "minLength": 1 },
+        "length_bp": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "catalogue": {
+      "type": "object",
+      "required": ["name", "version", "commit"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "minLength": 1 },
+        "release_date": { "type": ["string", "null"], "format": "date" }
+      }
+    },
+    "qc": {
+      "type": "object",
+      "required": ["status", "reasons", "metrics"],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["PASS", "WARN", "FAIL"]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]+$"
+          }
+        },
+        "metrics": {
+          "type": "object",
+          "required": [
+            "mean_depth",
+            "breadth_10x_pct",
+            "pct_mapped",
+            "contamination_estimate_pct"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "mean_depth": { "type": ["number", "null"], "minimum": 0 },
+            "median_depth": { "type": ["number", "null"], "minimum": 0 },
+            "breadth_10x_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+            "pct_mapped": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+            "contamination_estimate_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+            "contamination_method": { "type": ["string", "null"] },
+            "q30_rate_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+            "gc_content_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 }
+          }
+        }
+      }
+    },
+    "lineage": {
+      "type": ["object", "null"],
+      "required": ["main_lineage", "sub_lineage", "mixed_infection"],
+      "additionalProperties": false,
+      "properties": {
+        "main_lineage": { "type": ["string", "null"] },
+        "sub_lineage": { "type": ["string", "null"] },
+        "mixed_infection": { "type": "boolean" },
+        "supporting_lineages": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "dr_type": {
+      "type": ["string", "null"],
+      "enum": [
+        "Susceptible",
+        "HR-TB",
+        "RR-TB",
+        "MDR-TB",
+        "Pre-XDR-TB",
+        "XDR-TB",
+        "Other",
+        "Not_Evaluated",
+        null
+      ]
+    },
+    "resistance": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/drug_resistance_entry"
+      }
+    },
+    "heteroresistance_flags": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/heteroresistance_flag"
+      }
+    },
+    "cluster": {
+      "type": ["object", "null"],
+      "required": ["cluster_id", "nearest_neighbour_id", "nearest_neighbour_snp_distance", "snp_threshold"],
+      "additionalProperties": false,
+      "properties": {
+        "cluster_id": { "type": ["string", "null"] },
+        "nearest_neighbour_id": { "type": ["string", "null"] },
+        "nearest_neighbour_snp_distance": { "type": ["integer", "null"], "minimum": 0 },
+        "snp_threshold": { "type": "integer", "minimum": 0 },
+        "cluster_size": { "type": ["integer", "null"], "minimum": 1 },
+        "method": { "type": ["string", "null"] }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "required": ["multiqc_report", "vcf", "bam_index", "report"],
+      "additionalProperties": false,
+      "properties": {
+        "multiqc_report": { "type": ["string", "null"] },
+        "vcf": { "type": ["string", "null"] },
+        "vcf_index": { "type": ["string", "null"] },
+        "bam": { "type": ["string", "null"] },
+        "bam_index": { "type": ["string", "null"] },
+        "tbprofiler_json": { "type": ["string", "null"] },
+        "report": { "type": ["string", "null"] }
+      }
+    }
+  },
+  "$defs": {
+    "who_confidence_grade": {
+      "type": "string",
+      "enum": [
+        "Assoc w R",
+        "Assoc w R - Interim",
+        "Uncertain significance",
+        "Not assoc w R - Interim",
+        "Not assoc w R",
+        "Uncatalogued"
+      ]
+    },
+    "supporting_variant": {
+      "type": "object",
+      "required": ["gene", "hgvs", "allele_frequency", "depth", "who_confidence_grade"],
+      "additionalProperties": false,
+      "properties": {
+        "gene": { "type": "string", "minLength": 1 },
+        "locus_tag": { "type": ["string", "null"] },
+        "hgvs": { "type": "string", "minLength": 2 },
+        "nucleotide_change": { "type": ["string", "null"] },
+        "variant_type": { "type": ["string", "null"] },
+        "allele_frequency": { "type": "number", "minimum": 0, "maximum": 1 },
+        "depth": { "type": "integer", "minimum": 0 },
+        "who_confidence_grade": { "$ref": "#/$defs/who_confidence_grade" },
+        "filter": { "type": ["string", "null"] }
+      }
+    },
+    "drug_resistance_entry": {
+      "type": "object",
+      "required": ["drug_code", "drug_name", "call", "supporting_variants"],
+      "additionalProperties": false,
+      "properties": {
+        "drug_code": {
+          "type": "string",
+          "enum": [
+            "RIF", "INH", "EMB", "PZA", "LEV", "MXF", "BDQ", "LZD",
+            "CFZ", "CYC", "DLM", "PMD", "AMI", "STM", "ETH", "KAN",
+            "CAP", "RFB", "PAS"
+          ]
+        },
+        "drug_name": { "type": "string", "minLength": 1 },
+        "call": {
+          "type": "string",
+          "enum": ["S", "R", "U"]
+        },
+        "supporting_variants": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/supporting_variant" }
+        },
+        "interpretation_note": { "type": ["string", "null"] }
+      }
+    },
+    "heteroresistance_flag": {
+      "type": "object",
+      "required": [
+        "drug_code",
+        "gene",
+        "hgvs",
+        "allele_frequency",
+        "depth",
+        "who_confidence_grade",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "drug_code": {
+          "type": "string",
+          "enum": [
+            "RIF", "INH", "EMB", "PZA", "LEV", "MXF", "BDQ", "LZD",
+            "CFZ", "CYC", "DLM", "PMD", "AMI", "STM", "ETH", "KAN",
+            "CAP", "RFB", "PAS"
+          ]
+        },
+        "gene": { "type": "string", "minLength": 1 },
+        "hgvs": { "type": "string", "minLength": 2 },
+        "allele_frequency": { "type": "number", "minimum": 0, "maximum": 1 },
+        "depth": { "type": "integer", "minimum": 0 },
+        "who_confidence_grade": { "$ref": "#/$defs/who_confidence_grade" },
+        "source": {
+          "type": "string",
+          "enum": ["qc_fail_variants", "low_freq_caller", "amplicon_minority_call"]
+        },
+        "note": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mnawawii/tb-drug-resistance-pipeline/blob/main/docs/contracts/results_manifest.batch.v1.schema.json",
+  "title": "TB Genomics Portfolio Batch Results Manifest v1 Schema",
+  "description": "Batch-level JSON manifest aggregating per-sample Results Manifest v1 records, QC counts, lineage/resistance prevalence, cluster summary, and batch artifact links.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "disclaimer",
+    "batch_id",
+    "generated_at_utc",
+    "pipeline_name",
+    "pipeline_version",
+    "tool_versions",
+    "reference",
+    "catalogue",
+    "summary",
+    "samples",
+    "artifacts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "disclaimer": {
+      "type": "string",
+      "minLength": 20
+    },
+    "batch_id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$"
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "pipeline_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pipeline_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][A-Za-z0-9.-]+)?$"
+    },
+    "tool_versions": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "reference": {
+      "type": "object",
+      "required": ["name", "accession", "length_bp"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "accession": { "type": "string", "minLength": 1 },
+        "length_bp": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "catalogue": {
+      "type": "object",
+      "required": ["name", "version", "commit"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "minLength": 1 },
+        "release_date": { "type": ["string", "null"], "format": "date" }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "total_samples",
+        "qc_pass",
+        "qc_warn",
+        "qc_fail",
+        "flagged_heteroresistance_samples",
+        "lineage_counts",
+        "resistance_counts_by_drug"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "total_samples": { "type": "integer", "minimum": 1 },
+        "qc_pass": { "type": "integer", "minimum": 0 },
+        "qc_warn": { "type": "integer", "minimum": 0 },
+        "qc_fail": { "type": "integer", "minimum": 0 },
+        "flagged_heteroresistance_samples": { "type": "integer", "minimum": 0 },
+        "cluster_count": { "type": ["integer", "null"], "minimum": 0 },
+        "lineage_counts": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "resistance_counts_by_drug": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["S", "R", "U"],
+            "additionalProperties": false,
+            "properties": {
+              "S": { "type": "integer", "minimum": 0 },
+              "R": { "type": "integer", "minimum": 0 },
+              "U": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "results_manifest.sample.v1.schema.json"
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "required": ["multiqc_report", "batch_report"],
+      "additionalProperties": false,
+      "properties": {
+        "multiqc_report": { "type": ["string", "null"] },
+        "batch_report": { "type": ["string", "null"] },
+        "collated_summary": { "type": ["string", "null"] },
+        "validation_summary": { "type": ["string", "null"] },
+        "phylogeny_tree": { "type": ["string", "null"] },
+        "snp_distance_matrix": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
