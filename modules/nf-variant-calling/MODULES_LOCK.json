@@ -1,0 +1,15 @@
+{
+  "upstream_repo": "https://github.com/mnawawii/nf-variant-calling",
+  "pinned_ref": "v2.0.0",
+  "pinned_commit": "5d3b64e3ccb0e1cfac2b06568936256fb310e92c",
+  "files": {
+    "modules/local/fastqc/main.nf": "271a600b39ffb00a471636c25e51e49c0f720a7c4af8bec8fa0055540acdbe77",
+    "modules/local/fastp/main.nf": "d767d533ec782cee550f20f23a1476432d9b41369e72b1b086ca129dfc1c988b",
+    "modules/local/bwa_align/main.nf": "0b4356ef02609a8337da7dd937196e1319186a14a0eb5fb881ea75813ece7de4",
+    "modules/local/bcftools_call/main.nf": "0e5f83205231e3dc6ef2473e98773cff70f0e7bb506f207a7e297cef2547f93c",
+    "modules/local/multiqc/main.nf": "1224f40593549f2282323af288243f54e1f080de3eb370bf117ea18995348e73",
+    "subworkflows/local/validate_samplesheet/main.nf": "e4284553ea3345ac637ed96c30543cc67249470619ae1cfdd891b3c3cfcabfe5",
+    "subworkflows/local/preprocess_qc/main.nf": "6f118a8ef8a0fec04e276fe40e12dc0a23255fd490aa614e64b0591914312c42",
+    "subworkflows/local/align_and_call/main.nf": "9aaf6001288d701bc364ffdb12d54df47b4adadf0df0e33a87632a85d8a4ce90"
+  }
+}

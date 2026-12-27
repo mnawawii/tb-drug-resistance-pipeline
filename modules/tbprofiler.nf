@@ -1,7 +1,7 @@
 process TBPROFILER_PROFILE {
     tag "${sample_id}"
     label 'process_high'
-    container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0'
+    container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659aa9bc30c161445ef70f6afef2a7e75c4fc678ef793dd46195dec2c38f'
 
     publishDir "${params.outdir}/tbprofiler", mode: 'copy', pattern: "results/*.results.{json,txt,csv}", saveAs: { filename -> file(filename).name }
 
@@ -64,7 +64,7 @@ process TBPROFILER_PROFILE {
 
 process TBPROFILER_COLLATE {
     label 'process_low'
-    container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0'
+    container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659aa9bc30c161445ef70f6afef2a7e75c4fc678ef793dd46195dec2c38f'
 
     publishDir "${params.outdir}/collated", mode: 'copy'
 

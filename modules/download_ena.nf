@@ -1,7 +1,7 @@
 process DOWNLOAD_ENA {
     tag "${sample_id}"
     label 'process_download'
-    container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0'
+    container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659aa9bc30c161445ef70f6afef2a7e75c4fc678ef793dd46195dec2c38f'
 
     input:
     tuple val(sample_id), val(r1_url), val(r2_url), val(r1_md5), val(r2_md5)
@@ -53,7 +53,7 @@ EOF
 process GENERATE_TEST_READS {
     tag "${sample_id}"
     label 'process_low'
-    container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0'
+    container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659aa9bc30c161445ef70f6afef2a7e75c4fc678ef793dd46195dec2c38f'
 
     input:
     val sample_id
