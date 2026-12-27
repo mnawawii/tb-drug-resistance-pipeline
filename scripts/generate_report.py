@@ -701,17 +701,119 @@ def render_html(
 """
 
 
-def main() -> None:
+def _qc_summary_from_tsv(qc_tsv: Path, thresholds: dict[str, Any]) -> dict[str, Any]:
+    """Reconstruct qc_summary dict from committed qc_summary.tsv when qc_summary.json is absent."""
+    float_cols = {
+        "effective_depth",
+        "genome_median_depth",
+        "genome_mean_depth",
+        "target_median_depth",
+        "pct_reads_mapped",
+        "genome_cov_10x_pct",
+        "target_cov_10x_pct",
+        "q30_rate_after",
+        "gc_content_after",
+    }
+    int_cols = {
+        "num_reads_mapped",
+        "raw_reads",
+        "trimmed_reads",
+        "trimmed_bases",
+        "n_dr_variants",
+        "n_other_variants",
+        "n_qc_fail_variants",
+    }
+    samples: list[dict[str, Any]] = []
+    with qc_tsv.open("r", encoding="utf-8", newline="") as fh:
+        for raw in csv.DictReader(fh, delimiter="\t"):
+            rec: dict[str, Any] = {}
+            for k, v in raw.items():
+                if v == "":
+                    rec[k] = None
+                elif k in float_cols:
+                    rec[k] = float(v)
+                elif k in int_cols:
+                    rec[k] = int(v)
+                else:
+                    rec[k] = v
+            samples.append(rec)
+    return {
+        "thresholds": thresholds or {
+            "depth_metric": "genome",
+            "min_depth": 30.0,
+            "min_pct_mapped": 90.0,
+            "min_genome_cov_10x": 95.0,
+        },
+        "total_samples": len(samples),
+        "passed": sum(1 for s in samples if s.get("qc_status") in ("PASS", "WARN")),
+        "failed": sum(1 for s in samples if s.get("qc_status") == "FAIL"),
+        "samples": samples,
+    }
+
+
+def _reconstruct_tb_jsons_from_validation(
+    phenotypes: list[dict[str, str]],
+    qc_map: dict[str, dict[str, Any]],
+    validation: dict[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """
+    Reconstruct per-sample drug-resistance call records from committed validation_summary.json,
+    phenotypes.csv, and qc_summary.tsv when raw tbprofiler/*.results.json are not on disk.
+    """
+    disc_lookup: dict[tuple[str, str], dict[str, Any]] = {}
+    for case in validation.get("sensitivity_analysis_all_samples", {}).get("discordant_cases", []):
+        disc_lookup[(case["sample_id"], case["drug"])] = case
+    for case in validation.get("primary_analysis_qc_pass", {}).get("discordant_cases", []):
+        disc_lookup[(case["sample_id"], case["drug"])] = case
+
+    tb_jsons: dict[str, dict[str, Any]] = {}
+    for row in phenotypes:
+        sid = row["sample_id"]
+        qc_row = qc_map.get(sid, {})
+        dr_vars: list[dict[str, Any]] = []
+        for drug, _code in PRIMARY_DRUGS:
+            case = disc_lookup.get((sid, drug))
+            if case is not None:
+                if case.get("genotypic_prediction") == "R":
+                    for v in case.get("dr_variants", []):
+                        dr_vars.append(
+                            {
+                                "gene_name": v.get("gene"),
+                                "change": v.get("change"),
+                                "freq": v.get("freq"),
+                                "drugs": [{"drug": drug}],
+                            }
+                        )
+            else:
+                if (row.get(drug) or "").strip() == "R":
+                    dr_vars.append(
+                        {
+                            "gene_name": "WHO_v3_concordant_R",
+                            "change": "(raw TB-Profiler JSON not staged)",
+                            "freq": "NA",
+                            "drugs": [{"drug": drug}],
+                        }
+                    )
+        tb_jsons[sid] = {
+            "main_lineage": qc_row.get("main_lineage") or "NA",
+            "sub_lineage": qc_row.get("sub_lineage") or "NA",
+            "dr_variants": dr_vars,
+        }
+    return tb_jsons
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Generate HTML validation report and SVG figures.")
     parser.add_argument("--phenotypes", type=Path, required=True)
     parser.add_argument("--provenance", type=Path, required=True)
-    parser.add_argument("--qc-json", type=Path, required=True)
+    parser.add_argument("--qc-json", type=Path, default=None)
     parser.add_argument("--qc-tsv", type=Path, required=True)
     parser.add_argument("--validation-json", type=Path, required=True)
     parser.add_argument("--validation-dir", type=Path, required=True)
-    parser.add_argument("--tbprofiler-dir", type=Path, required=True)
+    parser.add_argument("--tbprofiler-dir", type=Path, default=None)
+    parser.add_argument("--batch-manifest", type=Path, default=None)
     parser.add_argument("--outdir", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     fig_dir = args.outdir / "figures"
     tbl_dir = args.outdir / "tables"
@@ -722,17 +824,46 @@ def main() -> None:
         phenotypes = list(csv.DictReader(fh))
     with args.provenance.open("r", encoding="utf-8") as fh:
         provenance = json.load(fh)
-    with args.qc_json.open("r", encoding="utf-8") as fh:
-        qc_summary = json.load(fh)
     with args.validation_json.open("r", encoding="utf-8") as fh:
         validation = json.load(fh)
 
+    if args.qc_json is not None and args.qc_json.is_file():
+        with args.qc_json.open("r", encoding="utf-8") as fh:
+            qc_summary = json.load(fh)
+    else:
+        qc_summary = _qc_summary_from_tsv(args.qc_tsv, validation.get("qc_thresholds", {}))
+
     qc_map = {s["sample_id"]: s for s in qc_summary["samples"]}
     tb_jsons: dict[str, dict[str, Any]] = {}
-    for jp in sorted(args.tbprofiler_dir.glob("*.results.json")):
-        sid = jp.name.removesuffix(".results.json")
-        with jp.open("r", encoding="utf-8") as fh:
-            tb_jsons[sid] = json.load(fh)
+    if args.tbprofiler_dir is not None and args.tbprofiler_dir.is_dir():
+        for jp in sorted(args.tbprofiler_dir.glob("*.results.json")):
+            sid = jp.name.removesuffix(".results.json")
+            with jp.open("r", encoding="utf-8") as fh:
+                tb_jsons[sid] = json.load(fh)
+    elif args.batch_manifest is not None and args.batch_manifest.is_file():
+        batch = json.loads(args.batch_manifest.read_text(encoding="utf-8"))
+        for sm in batch.get("samples", []):
+            sid = sm["sample_id"]
+            lin = sm.get("lineage") or {}
+            dr_vars = []
+            for entry in sm.get("resistance", []):
+                if entry.get("call") == "R":
+                    for v in entry.get("supporting_variants", []):
+                        dr_vars.append(
+                            {
+                                "gene_name": v.get("gene"),
+                                "change": v.get("hgvs"),
+                                "freq": v.get("allele_frequency"),
+                                "drugs": [{"drug": entry["drug_name"]}],
+                            }
+                        )
+            tb_jsons[sid] = {
+                "main_lineage": lin.get("main_lineage") or "NA",
+                "sub_lineage": lin.get("sub_lineage") or "NA",
+                "dr_variants": dr_vars,
+            }
+    else:
+        tb_jsons = _reconstruct_tb_jsons_from_validation(phenotypes, qc_map, validation)
 
     qc_svg = build_qc_svg(qc_summary["samples"], qc_summary["thresholds"])
     lineage_svg = build_lineage_svg(qc_summary["samples"])
@@ -750,16 +881,21 @@ def main() -> None:
     report_path = args.outdir / "tb_resistance_report.html"
     report_path.write_text(html_doc, encoding="utf-8")
 
-    # Copy lightweight curated summary tables into report/tables/ for version-controlled transparency
-    shutil.copy2(args.qc_tsv, tbl_dir / "qc_summary.tsv")
-    shutil.copy2(args.validation_dir / "validation_metrics.tsv", tbl_dir / "validation_metrics.tsv")
-    shutil.copy2(args.validation_dir / "discordant_cases.tsv", tbl_dir / "discordant_cases.tsv")
-    shutil.copy2(args.validation_json, tbl_dir / "validation_summary.json")
+    # Copy lightweight curated summary tables into report/tables/ when source != destination
+    def _copy_if_diff(src: Path, dst: Path) -> None:
+        if src.resolve() != dst.resolve():
+            shutil.copy2(src, dst)
+
+    _copy_if_diff(args.qc_tsv, tbl_dir / "qc_summary.tsv")
+    _copy_if_diff(args.validation_dir / "validation_metrics.tsv", tbl_dir / "validation_metrics.tsv")
+    _copy_if_diff(args.validation_dir / "discordant_cases.tsv", tbl_dir / "discordant_cases.tsv")
+    _copy_if_diff(args.validation_json, tbl_dir / "validation_summary.json")
 
     print(f"HTML report written : {report_path} ({report_path.stat().st_size:,} bytes)")
     print(f"SVG figures written : {len(list(fig_dir.glob('*.svg')))} files in {fig_dir}")
     print(f"Summary tables      : {len(list(tbl_dir.iterdir()))} files in {tbl_dir}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
