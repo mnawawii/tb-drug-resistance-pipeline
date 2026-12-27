@@ -32,22 +32,24 @@ flowchart LR
     DL --> FP
     GEN -.-> FQC
     GEN -.-> FP
-    FP --> TBP["TBPROFILER_PROFILE<br/>(TB-Profiler 7.0.1 + who_v3<br/>+ samtools depth cov10x)"]
+    FP --> QCG["QC_GATE<br/>(H37Rv BWA/samtools depth +<br/>Kraken2 contamination + PASS/WARN/FAIL)"]
+    QCG -->|"PASS / WARN"| TBP["TBPROFILER_PROFILE<br/>(TB-Profiler 7.0.1 + who_v3)"]
+    QCG -->|"FAIL bypasses interpretation"| MAN["BUILD_MANIFESTS<br/>(Per-sample & batch Results Manifest v1<br/>+ in-pipeline schema validation)"]
     TBP --> COL["TBPROFILER_COLLATE<br/>(Cohort matrix)"]
-    TBP --> EQC["EVALUATE_QC<br/>(Flag depth / mapped / cov10x)"]
-    FP --> EQC
+    TBP --> MAN
     FQC --> MQC
     FP --> MQC
+    QCG --> MQC
     TBP --> MQC
     TBP --> VAL["validate_predictions.py<br/>(Wilson 95% CIs + Discordances)"]
-    EQC --> VAL
+    MAN --> VAL
     PH["phenotypes.csv<br/>(CRyPTIC HIGH pDST)"] --> VAL
     VAL --> REP["generate_report.py<br/>(HTML Report + SVG Figures)"]
 ```
 
 ## Shared Data Contracts
 
-Canonical v1 contracts (Samplesheet v1, Per-Sample & Batch Results Manifest v1, and Drug & Variant Vocabulary v1) live in [`docs/contracts/`](docs/contracts/README.md) and are validated automatically in CI.
+Canonical v1 contracts (Samplesheet v1, Per-Sample & Batch Results Manifest v1, and Drug & Variant Vocabulary v1) live in [`docs/contracts/`](docs/contracts/README.md). Every pipeline run emits validated JSON manifests under `results/manifests/samples/<sample_id>.manifest.v1.json` and `results/manifests/batch_<batch_id>.manifest.v1.json` (failing the run if any manifest violates the schema).
 
 ## Pinned Containers & Database
 
@@ -55,16 +57,20 @@ Canonical v1 contracts (Samplesheet v1, Per-Sample & Batch Results Manifest v1, 
 | :--- | :--- | :--- |
 | FastQC *(shared)* | `0.13.0` | `quay.io/biocontainers/fastqc:0.13.0--hdfd78af_0@sha256:edb831dc...` |
 | fastp *(shared)* | `1.4.0` | `quay.io/biocontainers/fastp:1.4.0--h43da1c4_0@sha256:7dcc9e12...` |
+| Kraken2 | `2.17.2` | `quay.io/biocontainers/kraken2:2.17.2--pl5321h3be2455_0@sha256:db5d772d...` |
 | TB-Profiler | `7.0.1` | `quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659a...` |
 | TB-Profiler Resistance DB | `who_v3` (commit `618cf0ff`, `2026-03-11`) | Bundled inside `tb-profiler:7.0.1--pyhdfd78af_0`, programmatically asserted at runtime |
 | MultiQC *(shared)* | `1.35` | `quay.io/biocontainers/multiqc:1.35--pyhdfd78af_2@sha256:ceace1ca...` |
 | Shared Modules | `nf-variant-calling v2.0.0` (`5d3b64e3ccb0`) | `modules/nf-variant-calling/MODULES_LOCK.json` |
 
-### WGS Quality Control Thresholds (`nextflow.config`)
+### Formal WGS Quality Control Gate (`nextflow.config`)
 
-- **`min_mean_depth = 30.0` (median genome depth ≥ 30×)**: Ensures reliable SNP/indel calling and sensitivity to heteroresistant subpopulations (~10% AF ≥ 3 reads) across GC-rich *M. tuberculosis* resistance loci (`rpoB`, `katG`, `embB`, `gyrA`, `rrs`).
-- **`min_pct_mapped = 90.0` (≥ 90% trimmed reads mapped to H37Rv)**: Flags non-tuberculous mycobacteria (NTM), bacterial/host contamination, or poor libraries.
-- **`min_genome_cov_10x = 95.0` (≥ 95% of the 4.41 Mb H37Rv genome covered at ≥ 10×)**: Guards against GC-bias locus dropout causing false-negative calls.
+The pre-interpretation `QC_GATE` subworkflow evaluates every sample into **`PASS`**, **`WARN`** (flagged, continues to interpretation), or **`FAIL`** (blocks TB-Profiler interpretation while retaining the sample in the batch manifest):
+
+- **`min_mean_depth = 30.0` (`warn_mean_depth = 40.0`)**: Minimum median genome/target depth (×) required for reliable SNP/indel calling and heteroresistance sensitivity.
+- **`min_pct_mapped = 90.0` (`warn_pct_mapped = 95.0`)**: Minimum percentage of trimmed reads mapped to H37Rv.
+- **`min_genome_cov_10x = 95.0` (`warn_genome_cov_10x = 97.0`)**: Minimum percentage of the 4.41 Mb H37Rv genome covered at ≥ 10× depth, guarding against GC-bias locus dropout.
+- **`max_contamination_pct = 5.0` (`warn_contamination_pct = 2.0`)**: Maximum percentage of non-MTBC reads classified by Kraken2. Fetch a local Standard-8 database with `bash scripts/fetch_kraken2_db.sh` and pass `--kraken2_db <dir>` (in `-profile test`, a tiny deterministic MTB+decoy database is built on the fly inside `work/`).
 
 ## Quickstart
 

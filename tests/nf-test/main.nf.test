@@ -1,39 +1,109 @@
 nextflow_pipeline {
-    name "Test tb-drug-resistance-pipeline synthetic H37Rv smoke workflow"
+    name "Test tb-drug-resistance-pipeline QC Gate, Kraken2, and Results Manifest v1"
     script "main.nf"
 
-    test("Should run synthetic H37Rv rpoB p.Ser450Leu test cleanly and emit QC PASS, RR-TB, and MultiQC") {
+    test("Should pass clean synthetic H37Rv rpoB p.Ser450L sample and gate off contaminated FAIL sample while emitting validated manifests") {
         when {
             params {
-                synthetic_test     = true
-                outdir             = "${outputDir}"
-                qc_depth_metric    = 'target'
-                min_mean_depth     = 10.0
-                min_pct_mapped     = 90.0
-                min_genome_cov_10x = 0.0
-                max_cpus           = 2
-                max_memory         = '6.GB'
+                synthetic_test              = true
+                synthetic_include_fail      = true
+                batch_id                    = 'SYNTHETIC-GATE-01'
+                outdir                      = "${outputDir}"
+                qc_depth_metric             = 'target'
+                min_mean_depth              = 10.0
+                min_pct_mapped              = 90.0
+                min_genome_cov_10x          = 0.0
+                max_contamination_pct       = 5.0
+                warn_mean_depth             = 15.0
+                warn_genome_cov_10x         = 0.0
+                build_synthetic_kraken2_db  = true
+                require_contamination_check = true
+                max_cpus                    = 2
+                max_memory                  = '6.GB'
             }
         }
 
         then {
             assert workflow.success
-            def qcFile  = path("${outputDir}/qc/qc_summary.json")
-            def tbpFile = path("${outputDir}/tbprofiler/synthetic_h37rv_rpoB_S450L.results.json")
-            def mqcFile = path("${outputDir}/multiqc/multiqc_report.html")
+            def slurper = new groovy.json.JsonSlurper()
 
-            assert qcFile.exists()
-            assert tbpFile.exists()
+            // Passing sample completed TB-Profiler + received valid manifest
+            def passTbp      = path("${outputDir}/tbprofiler/synthetic_h37rv_rpoB_S450L.results.json")
+            def passManifest = path("${outputDir}/manifests/samples/synthetic_h37rv_rpoB_S450L.manifest.v1.json")
+            assert passTbp.exists()
+            assert passManifest.exists()
+
+            // Failing sample MUST NOT run TB-Profiler, yet MUST appear in manifests
+            def failTbp      = path("${outputDir}/tbprofiler/synthetic_contaminated_fail.results.json")
+            def failManifest = path("${outputDir}/manifests/samples/synthetic_contaminated_fail.manifest.v1.json")
+            assert !failTbp.exists()
+            assert failManifest.exists()
+
+            def batchManifest = path("${outputDir}/manifests/batch_SYNTHETIC-GATE-01.manifest.v1.json")
+            def mqcFile       = path("${outputDir}/multiqc/multiqc_report.html")
+            assert batchManifest.exists()
             assert mqcFile.exists()
 
-            def slurper = new groovy.json.JsonSlurper()
-            def qc = slurper.parseText(qcFile.text)
-            assert qc.passed == 1
-            assert qc.failed == 0
+            def pm = slurper.parseText(passManifest.text)
+            assert pm.qc.status == "PASS"
+            assert pm.qc.metrics.contamination_estimate_pct == 0.0
+            assert pm.dr_type == "RR-TB"
+            assert pm.resistance.find { r -> r.drug_code == "RIF" }.call == "R"
+            assert pm.resistance.find { r -> r.drug_code == "RIF" }.supporting_variants.any { v -> v.gene == "rpoB" && v.hgvs == "p.Ser450Leu" }
 
-            def tbp = slurper.parseText(tbpFile.text)
-            assert tbp.drtype == "RR-TB"
-            assert tbp.dr_variants.any { v -> v.gene_name == "rpoB" && v.change == "p.Ser450Leu" }
+            def fm = slurper.parseText(failManifest.text)
+            assert fm.qc.status == "FAIL"
+            assert fm.qc.reasons.contains("CONTAMINATION_DETECTED")
+            assert fm.qc.metrics.contamination_estimate_pct > 20.0
+            assert fm.resistance == []
+            assert fm.lineage == null
+            assert fm.dr_type == "Not_Evaluated"
+
+            def bm = slurper.parseText(batchManifest.text)
+            assert bm.summary.total_samples == 2
+            assert bm.summary.qc_pass == 1
+            assert bm.summary.qc_fail == 1
+        }
+    }
+
+    test("Should flip synthetic sample from PASS to FAIL and skip TB-Profiler when min_mean_depth threshold is raised") {
+        when {
+            params {
+                synthetic_test              = true
+                synthetic_include_fail      = false
+                batch_id                    = 'SYNTHETIC-STRICT-01'
+                outdir                      = "${outputDir}"
+                qc_depth_metric             = 'target'
+                min_mean_depth              = 500.0
+                min_pct_mapped              = 90.0
+                min_genome_cov_10x          = 0.0
+                max_contamination_pct       = 5.0
+                warn_mean_depth             = 500.0
+                warn_genome_cov_10x         = 0.0
+                build_synthetic_kraken2_db  = true
+                require_contamination_check = true
+                max_cpus                    = 2
+                max_memory                  = '6.GB'
+            }
+        }
+
+        then {
+            assert workflow.success
+            def slurper = new groovy.json.JsonSlurper()
+
+            // TB-Profiler must be skipped when threshold fails the sample
+            assert !path("${outputDir}/tbprofiler/synthetic_h37rv_rpoB_S450L.results.json").exists()
+
+            def batchManifest = path("${outputDir}/manifests/batch_SYNTHETIC-STRICT-01.manifest.v1.json")
+            assert batchManifest.exists()
+
+            def bm = slurper.parseText(batchManifest.text)
+            assert bm.summary.total_samples == 1
+            assert bm.summary.qc_pass == 0
+            assert bm.summary.qc_fail == 1
+            assert bm.samples[0].qc.status == "FAIL"
+            assert bm.samples[0].qc.reasons.contains("LOW_MEAN_DEPTH")
+            assert bm.samples[0].resistance == []
         }
     }
 }
