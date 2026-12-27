@@ -1,0 +1,16 @@
+scenario_id	drug_code	gene	hgvs	planted_depth	planted_alt_reads	planted_af_pct	strand_mode	theoretical_binomial_power	observed_depth	observed_alt_reads	observed_af_pct	observed_saf	observed_sar	tbprofiler_primary_call	in_tbprofiler_qc_fail	heteroresistance_flagged	flag_source	flag_band	filter_status	total_flags_emitted	note
+wt_control_0pct_100x	EMB	embB	p.Gln497Arg	100	0	0.0	balanced	0.0	100	0	0.0	0	0	S	False	False	none	none	NOT_CALLED_BELOW_CALLER_FLOOR	0	Wild-type negative control (0% AF)
+embB_Q497R_2pct_100x	EMB	embB	p.Gln497Arg	100	2	2.0	balanced	0.3233	100	0	0.0	0	0	S	False	False	none	none	NOT_CALLED_BELOW_CALLER_FLOOR	0	Below het_min_af=3% and het_min_alt_reads=3
+embB_Q497R_5pct_50x	EMB	embB	p.Gln497Arg	50	2	5.0	balanced	0.4595	50	2	4.0	1	1	S	False	False	none	none	FILTERED:ALT_READS_BELOW_MIN(2<3)	0	5% AF at 50x (floor=2 alt reads < min_alt_reads=3; demonstrates depth limit)
+embB_Q497R_5pct_100x	EMB	embB	p.Gln497Arg	100	5	5.0	balanced	0.8817	100	5	5.0	3	2	S	False	True	low_freq_caller	sub_threshold	FLAGGED	1	5% AF sub-threshold at 100x (5 alt reads, 3+/2-)
+embB_Q497R_5pct_200x	EMB	embB	p.Gln497Arg	200	10	5.0	balanced	0.9377	200	10	5.0	5	5	S	False	True	low_freq_caller	sub_threshold	FLAGGED	1	5% AF sub-threshold at 200x (10 alt reads, 5+/5-)
+embB_Q497R_9p2pct_98x_ERR4813953	EMB	embB	p.Gln497Arg	98	9	9.18	balanced	0.9953	98	9	9.18	5	4	S	True	True	low_freq_caller	sub_threshold	FLAGGED	1	Replicates CRyPTIC ERR4813953 (embB p.Gln497Arg, 9/98 = 9.18% AF)
+embB_Q497R_10pct_100x	EMB	embB	p.Gln497Arg	100	10	10.0	balanced	0.9981	100	10	10.0	5	5	R	False	True	low_freq_caller	minority_subclonal	FLAGGED	1	10% AF at TB-Profiler default calling boundary
+embB_Q497R_20pct_100x	EMB	embB	p.Gln497Arg	100	20	20.0	balanced	1.0	100	20	20.0	10	10	R	False	True	low_freq_caller	minority_subclonal	FLAGGED	1	20% AF minority sub-clonal (called R + flagged)
+rpoB_S450L_2pct_100x	RIF	rpoB	p.Ser450Leu	100	2	2.0	balanced	0.3233	100	0	0.0	0	0	S	False	False	none	none	NOT_CALLED_BELOW_CALLER_FLOOR	0	Below het_min_af=3% and het_min_alt_reads=3
+rpoB_S450L_5pct_50x	RIF	rpoB	p.Ser450Leu	50	2	5.0	balanced	0.4595	50	2	4.0	1	1	S	False	False	none	none	FILTERED:ALT_READS_BELOW_MIN(2<3)	0	5% AF at 50x (floor=2 alt reads < min_alt_reads=3; demonstrates depth limit)
+rpoB_S450L_5pct_100x	RIF	rpoB	p.Ser450Leu	100	5	5.0	balanced	0.8817	100	5	5.0	3	2	S	False	True	low_freq_caller	sub_threshold	FLAGGED	1	5% AF sub-threshold at 100x (5 alt reads, 3+/2-)
+rpoB_S450L_5pct_200x	RIF	rpoB	p.Ser450Leu	200	10	5.0	balanced	0.9377	200	10	5.0	5	5	S	False	True	low_freq_caller	sub_threshold	FLAGGED	1	5% AF sub-threshold at 200x (10 alt reads, 5+/5-)
+rpoB_S450L_10pct_100x	RIF	rpoB	p.Ser450Leu	100	10	10.0	balanced	0.9981	100	10	10.0	5	5	R	False	True	low_freq_caller	minority_subclonal	FLAGGED	1	10% AF at TB-Profiler default calling boundary
+rpoB_S450L_20pct_100x	RIF	rpoB	p.Ser450Leu	100	20	20.0	balanced	1.0	100	20	20.0	10	10	R	False	True	low_freq_caller	minority_subclonal	FLAGGED	1	20% AF minority sub-clonal (mirrors ERR4813274 19.9% AF)
+embB_Q497R_5pct_strand_bias_100x	EMB	embB	p.Gln497Arg	100	5	5.0	forward_only	0.8817	100	5	5.0	5	0	S	False	False	none	none	FILTERED:STRAND_BIAS(SAF=5,SAR=0,min=1)	0	Single-strand artifact control (5+/0- alt reads; must be rejected)

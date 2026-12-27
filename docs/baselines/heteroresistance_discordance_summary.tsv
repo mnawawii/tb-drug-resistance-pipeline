@@ -1,0 +1,20 @@
+sample_id	drug	discordance_type	phenotypic_dst	mic_mg_l	genotypic_prediction	sub_lineage	is_suspected_pandrug_swap	exploratory_category	sub_threshold_hit_count	minority_subclonal_hit_count	flagged_heteroresistance_variants
+ERR4796869	rifampicin	FP	S	0.12	R	lineage2.2.1	True	suspected_pandrug_sample_swap	0	0	none
+ERR4813274	rifampicin	FP	S	0.06	R	lineage4.3.3	False	minority_subclonal_heteroresistance_fp	0	1	rpoB p.Ser450Leu (AF=0.1988, depth=166, Assoc w R)
+ERR4809063	rifampicin	FN	R	>4	S	lineage4.4.1.1	True	suspected_pandrug_sample_swap	0	0	none
+ERR4796869	isoniazid	FP	S	<=0.025	R	lineage2.2.1	True	suspected_pandrug_sample_swap	0	0	none
+ERR4813274	isoniazid	FP	S	0.05	R	lineage4.3.3	False	minority_subclonal_heteroresistance_fp	0	1	inhA c.-777C>T (AF=0.1304, depth=115, Assoc w R)
+ERR4809063	isoniazid	FN	R	>1.6	S	lineage4.4.1.1	True	suspected_pandrug_sample_swap	0	0	none
+ERR4796869	ethambutol	FP	S	<=0.06	R	lineage2.2.1	True	suspected_pandrug_sample_swap	0	0	none
+ERR4813953	ethambutol	FN	R	8.0	S	lineage4.1.2.1;lineage4.3.3	False	sub_threshold_heteroresistance_fn	1	0	embB p.Gln497Arg (AF=0.0918, depth=98, Assoc w R)
+ERR4809063	ethambutol	FN	R	>8	S	lineage4.4.1.1	True	suspected_pandrug_sample_swap	0	0	none
+ERR4796869	levofloxacin	FP	S	<=0.12	R	lineage2.2.1	True	suspected_pandrug_sample_swap	0	0	none
+ERR4798358	levofloxacin	FP	S	0.5	R	lineage2.2.1	False	borderline_ecoff_or_unexplained	0	0	none
+ERR4809063	levofloxacin	FN	R	>8	S	lineage4.4.1.1	True	suspected_pandrug_sample_swap	0	0	none
+ERR4796869	moxifloxacin	FP	S	<=0.06	R	lineage2.2.1	True	suspected_pandrug_sample_swap	0	0	none
+ERR4798358	moxifloxacin	FP	S	0.25	R	lineage2.2.1	False	borderline_ecoff_or_unexplained	0	0	none
+ERR4797695	moxifloxacin	FP	S	1.0	R	lineage2.2.1.1	False	borderline_ecoff_or_unexplained	0	0	none
+ERR4809063	moxifloxacin	FN	R	>4	S	lineage4.4.1.1	True	suspected_pandrug_sample_swap	0	0	none
+ERR4796869	amikacin	FP	S	<=0.25	R	lineage2.2.1	True	suspected_pandrug_sample_swap	0	1	rrs n.1401A>G (AF=0.2222, depth=63, Assoc w R)
+ERR4813953	amikacin	FN	R	2.0	S	lineage4.1.2.1;lineage4.3.3	False	borderline_ecoff_or_unexplained	0	0	none
+ERR4809063	amikacin	FN	R	>8	S	lineage4.4.1.1	True	suspected_pandrug_sample_swap	0	0	none
