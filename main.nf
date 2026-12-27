@@ -5,10 +5,11 @@ include { VALIDATE_SAMPLESHEET } from './modules/nf-variant-calling/subworkflows
 include { PREPROCESS_QC        } from './modules/nf-variant-calling/subworkflows/local/preprocess_qc/main'
 include { MULTIQC              } from './modules/nf-variant-calling/modules/local/multiqc/main'
 
-// TB-specific pipeline modules
-include { DOWNLOAD_ENA; GENERATE_TEST_READS       } from './modules/download_ena'
-include { TBPROFILER_PROFILE; TBPROFILER_COLLATE  } from './modules/tbprofiler'
-include { EVALUATE_QC                             } from './modules/evaluate_qc'
+// TB-specific pipeline modules & subworkflows
+include { DOWNLOAD_ENA; GENERATE_TEST_READS; GENERATE_CONTAMINATED_TEST_READS } from './modules/download_ena'
+include { QC_GATE                                                             } from './subworkflows/local/qc_gate/main'
+include { TBPROFILER_PROFILE; TBPROFILER_COLLATE                              } from './modules/tbprofiler'
+include { BUILD_MANIFESTS                                                     } from './modules/build_manifests'
 
 def helpMessage() {
     log.info """
@@ -25,15 +26,30 @@ def helpMessage() {
 
     Optional arguments:
       --outdir <path>                   Output directory [default: ${params.outdir}]
+      --batch_id <str>                  Default batch identifier for manifests [default: ${params.batch_id}]
       --limit <int>                     Optional maximum number of samples to process [default: null]
       --allow_legacy_samplesheet <bool> Accept legacy 3-column samplesheets [default: ${params.allow_legacy_samplesheet}]
       --synthetic_test <bool>           Run built-in H37Rv rpoB p.Ser450Leu synthetic test [default: ${params.synthetic_test}]
+      --synthetic_include_fail <bool>   Also synthesize a contaminated FAIL sample to verify QC gating [default: ${params.synthetic_include_fail}]
       --tbprofiler_db <str>             TB-Profiler resistance catalogue [default: ${params.tbprofiler_db}]
       --tbprofiler_db_commit <str>      Expected TB-Profiler DB commit hash [default: ${params.tbprofiler_db_commit}]
-      --min_mean_depth <float>          Minimum depth threshold (x) [default: ${params.min_mean_depth}]
-      --min_pct_mapped <float>          Minimum % reads mapped to H37Rv [default: ${params.min_pct_mapped}]
-      --min_genome_cov_10x <float>      Minimum % H37Rv genome covered >=10x [default: ${params.min_genome_cov_10x}]
-      --qc_depth_metric <str>           Depth metric for QC ('genome' or 'target') [default: ${params.qc_depth_metric}]
+
+    QC Gate thresholds (FAIL blocks interpretation; WARN flags without blocking):
+      --qc_depth_metric <str>           Depth metric ('genome' or 'target') [default: ${params.qc_depth_metric}]
+      --min_mean_depth <float>          FAIL if depth < value (x) [default: ${params.min_mean_depth}]
+      --min_pct_mapped <float>          FAIL if % reads mapped < value [default: ${params.min_pct_mapped}]
+      --min_genome_cov_10x <float>      FAIL if % H37Rv genome >=10x < value [default: ${params.min_genome_cov_10x}]
+      --max_contamination_pct <float>   FAIL if non-MTBC Kraken2 reads > value (%) [default: ${params.max_contamination_pct}]
+      --warn_mean_depth <float>         WARN if depth < value (x) [default: ${params.warn_mean_depth}]
+      --warn_pct_mapped <float>         WARN if % reads mapped < value [default: ${params.warn_pct_mapped}]
+      --warn_genome_cov_10x <float>     WARN if % H37Rv genome >=10x < value [default: ${params.warn_genome_cov_10x}]
+      --warn_contamination_pct <float>  WARN if non-MTBC reads > value (%) [default: ${params.warn_contamination_pct}]
+      --warn_q30_rate_pct <float>       WARN if post-trim Q30 rate < value (%) [default: ${params.warn_q30_rate_pct}]
+      --kraken2_db <path>               Optional Kraken2 database directory [default: null]
+      --build_synthetic_kraken2_db      Build tiny deterministic MTB+decoy Kraken2 test DB [default: ${params.build_synthetic_kraken2_db}]
+      --require_contamination_check     FAIL sample if Kraken2 report is absent [default: ${params.require_contamination_check}]
+
+    Resource & runtime options:
       --max_cpus <int>                  Maximum CPUs per process [default: ${params.max_cpus}]
       --max_memory <str>                Maximum memory per process [default: ${params.max_memory}]
       --help                            Show this help message and exit
@@ -41,7 +57,7 @@ def helpMessage() {
     Profiles:
       -profile docker                   Run with digest-pinned BioContainers via Docker
       -profile singularity              Run with digest-pinned BioContainers via Singularity
-      -profile test,docker              Run built-in synthetic H37Rv rpoB p.Ser450Leu CI smoke test
+      -profile test,docker              Run built-in synthetic H37Rv + Kraken2 QC gate & manifest CI test
     =====================================================================
     """.stripIndent()
 }
@@ -62,14 +78,41 @@ workflow {
      Sample limit         : ${params.limit ?: 'all'}
      Output dir           : ${params.outdir}
      TB-Profiler DB       : ${params.tbprofiler_db} (commit ${params.tbprofiler_db_commit})
-     QC thresholds        : depth>=${params.min_mean_depth}x, mapped>=${params.min_pct_mapped}%, cov10x>=${params.min_genome_cov_10x}%
+     QC Gate FAIL cutoffs : depth>=${params.min_mean_depth}x, mapped>=${params.min_pct_mapped}%, cov10x>=${params.min_genome_cov_10x}%, contam<=${params.max_contamination_pct}%
+     Kraken2 DB           : ${params.kraken2_db ?: (params.build_synthetic_kraken2_db ? '(synthetic MTB+decoy CI DB)' : 'disabled')}
     =====================================================================
     """.stripIndent()
 
+    ch_versions = Channel.empty()
+
     if (params.synthetic_test) {
-        ch_test_id = Channel.of('synthetic_h37rv_rpoB_S450L')
-        GENERATE_TEST_READS(ch_test_id)
+        ch_pass_id = Channel.of('synthetic_h37rv_rpoB_S450L')
+        GENERATE_TEST_READS(ch_pass_id)
         ch_reads = GENERATE_TEST_READS.out.reads
+        ch_meta_list = Channel.of([
+            sample_id      : 'synthetic_h37rv_rpoB_S450L',
+            batch_id       : params.batch_id,
+            platform       : 'illumina',
+            assay          : 'wgs',
+            collection_date: '',
+            pdst_file      : '',
+        ])
+
+        if (params.synthetic_include_fail) {
+            ch_fail_id = Channel.of('synthetic_contaminated_fail')
+            GENERATE_CONTAMINATED_TEST_READS(ch_fail_id)
+            ch_reads = ch_reads.mix(GENERATE_CONTAMINATED_TEST_READS.out.reads)
+            ch_meta_list = ch_meta_list.mix(
+                Channel.of([
+                    sample_id      : 'synthetic_contaminated_fail',
+                    batch_id       : params.batch_id,
+                    platform       : 'illumina',
+                    assay          : 'wgs',
+                    collection_date: '',
+                    pdst_file      : '',
+                ])
+            )
+        }
     } else {
         if (!params.input) {
             error "Missing required parameter: --input <samplesheet.v1.csv>. Use '--help' or '-profile test,docker'."
@@ -80,33 +123,63 @@ workflow {
 
         DOWNLOAD_ENA(VALIDATE_SAMPLESHEET.out.remote_reads)
         ch_reads = VALIDATE_SAMPLESHEET.out.local_reads.mix(DOWNLOAD_ENA.out.reads)
+        ch_meta_list = VALIDATE_SAMPLESHEET.out.metadata.map { _sid, meta -> meta }
     }
+
+    // Serialize samplesheet metadata to a JSON file for Results Manifest v1 provenance
+    ch_metadata_json = ch_meta_list
+        .collect()
+        .map { metaList ->
+            def jsonStr = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(metaList))
+            return jsonStr + "\n"
+        }
+        .collectFile(name: 'batch_metadata.json', storeDir: "${workflow.workDir}/metadata")
 
     // 1. Shared raw read QC & adapter/quality trimming (from pinned nf-variant-calling)
     PREPROCESS_QC(ch_reads)
+    ch_versions = ch_versions.mix(PREPROCESS_QC.out.versions)
 
-    // 2. TB-Profiler lineage & resistance calling (pinned image + pinned who_v3 DB)
-    TBPROFILER_PROFILE(PREPROCESS_QC.out.trimmed_reads)
+    // 2. Formal pre-interpretation QC Gate (H37Rv alignment coverage + Kraken2 contamination)
+    QC_GATE(
+        PREPROCESS_QC.out.trimmed_reads,
+        PREPROCESS_QC.out.fastp_json,
+        params.kraken2_db,
+        params.build_synthetic_kraken2_db
+    )
+    ch_versions = ch_versions.mix(QC_GATE.out.versions)
 
-    // 3. Collate TB-Profiler predictions across all samples
+    // 3. TB-Profiler lineage & resistance calling ONLY on QC PASS/WARN samples (FAIL samples gated off)
+    TBPROFILER_PROFILE(QC_GATE.out.passed_reads)
+    ch_versions = ch_versions.mix(TBPROFILER_PROFILE.out.versions.first())
+
+    // 4. Collate TB-Profiler predictions across passing samples (skipped automatically if 0 pass)
     ch_tb_jsons = TBPROFILER_PROFILE.out.json
         .map { _sample_id, json_file -> json_file }
         .collect()
     TBPROFILER_COLLATE(ch_tb_jsons)
 
-    // 4. Evaluate QC thresholds & flag failing samples
-    ch_eval_script = Channel.value(file("${projectDir}/scripts/evaluate_qc.py", checkIfExists: true))
-    EVALUATE_QC(
-        ch_tb_jsons,
-        TBPROFILER_PROFILE.out.genome_cov.collect(),
-        PREPROCESS_QC.out.fastp_json.collect(),
-        ch_eval_script
+    // 5. Emit and schema-validate Results Manifest v1 (per-sample + batch) & QC summary
+    ch_all_decisions = QC_GATE.out.decisions
+        .map { _sample_id, decision_file -> decision_file }
+        .collect()
+    ch_contracts_dir = Channel.value(file("${projectDir}/docs/contracts", checkIfExists: true))
+    ch_build_script  = Channel.value(file("${projectDir}/scripts/build_manifests.py", checkIfExists: true))
+
+    BUILD_MANIFESTS(
+        ch_all_decisions,
+        ch_tb_jsons.ifEmpty([]),
+        ch_metadata_json,
+        QC_GATE.out.reference_info,
+        ch_versions.collect().ifEmpty([]),
+        ch_contracts_dir,
+        ch_build_script
     )
 
-    // 5. Shared MultiQC aggregation (from pinned nf-variant-calling)
+    // 6. Shared MultiQC aggregation (from pinned nf-variant-calling)
     ch_multiqc_files = Channel.empty()
         .mix(PREPROCESS_QC.out.fastqc_zip.map { _sample_id, zips -> zips })
         .mix(PREPROCESS_QC.out.fastp_json)
+        .mix(QC_GATE.out.flagstat)
         .mix(TBPROFILER_PROFILE.out.json.map { _sample_id, json_file -> json_file })
         .collect()
     MULTIQC(ch_multiqc_files)

@@ -13,6 +13,7 @@ process TBPROFILER_PROFILE {
     path "results/${sample_id}.genome_cov.json",                     emit: genome_cov
     path "results/${sample_id}.results.txt",                         emit: txt
     path "results/${sample_id}.results.csv",                         emit: csv
+    path "versions.yml",                                             emit: versions
 
     script:
     """
@@ -59,6 +60,13 @@ process TBPROFILER_PROFILE {
 
     # Clean up large intermediate BAM/VCF files inside work dir
     rm -rf bam vcf tmp
+    chmod -R a+rwX results
+
+    TBP_VER=\$(tb-profiler version 2>&1 | awk '{for(i=1;i<=NF;i++) if(\$i ~ /^[0-9]+\\.[0-9]+/) {print \$i; exit}}' || echo "7.0.1")
+    cat <<-END_VERSIONS > versions.yml
+    "${task.process}":
+        tb_profiler: \${TBP_VER:-7.0.1}
+    END_VERSIONS
     """
 }
 

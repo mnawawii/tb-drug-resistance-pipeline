@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/mnawawii/tb-drug-resistance-pipeline/main/nextflow_schema.json",
   "title": "tb-drug-resistance-pipeline parameters",
-  "description": "Reproducible Nextflow DSL2 pipeline for M. tuberculosis WGS drug-resistance prediction and pDST validation (research use only).",
+  "description": "Reproducible Nextflow DSL2 pipeline for M. tuberculosis WGS drug-resistance prediction, formal QC gating, and Results Manifest v1 emission (research use only).",
   "type": "object",
   "$defs": {
     "input_output_options": {
@@ -21,6 +21,11 @@
           "default": "./results",
           "description": "Output directory where results are published."
         },
+        "batch_id": {
+          "type": "string",
+          "default": "BATCH-DEFAULT",
+          "description": "Fallback batch identifier for Results Manifest v1 when samplesheet rows span multiple batches or synthetic mode is active."
+        },
         "limit": {
           "type": ["integer", "null"],
           "minimum": 1,
@@ -36,6 +41,11 @@
           "type": "boolean",
           "default": false,
           "description": "Generate synthetic H37Rv rpoB p.Ser450Leu paired-end reads inside work/ for CI smoke testing."
+        },
+        "synthetic_include_fail": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also synthesize a contaminated failing sample in synthetic_test mode to verify QC gating."
         }
       }
     },
@@ -55,35 +65,92 @@
         }
       }
     },
-    "qc_threshold_options": {
-      "title": "WGS QC threshold options",
+    "qc_gate_options": {
+      "title": "Formal QC Gate & Contamination options",
       "type": "object",
       "properties": {
+        "qc_depth_metric": {
+          "type": "string",
+          "enum": ["genome", "target"],
+          "default": "genome",
+          "description": "Depth metric evaluated against min_mean_depth ('genome' for WGS, 'target' for targeted/synthetic CI test)."
+        },
         "min_mean_depth": {
           "type": "number",
           "minimum": 0,
           "default": 30.0,
-          "description": "Minimum median genome/target depth (x) required to pass QC."
+          "description": "FAIL cutoff: minimum median genome/target depth (x)."
         },
         "min_pct_mapped": {
           "type": "number",
           "minimum": 0,
           "maximum": 100,
           "default": 90.0,
-          "description": "Minimum percentage of trimmed reads mapped to H37Rv."
+          "description": "FAIL cutoff: minimum percentage of trimmed reads mapped to H37Rv."
         },
         "min_genome_cov_10x": {
           "type": "number",
           "minimum": 0,
           "maximum": 100,
           "default": 95.0,
-          "description": "Minimum percentage of the H37Rv genome covered at >=10x depth."
+          "description": "FAIL cutoff: minimum percentage of H37Rv genome covered at >=10x depth."
         },
-        "qc_depth_metric": {
-          "type": "string",
-          "enum": ["genome", "target"],
-          "default": "genome",
-          "description": "Depth metric evaluated against min_mean_depth ('genome' for WGS, 'target' for targeted/synthetic CI test)."
+        "max_contamination_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 5.0,
+          "description": "FAIL cutoff: maximum percentage of non-MTBC reads classified by Kraken2."
+        },
+        "warn_mean_depth": {
+          "type": "number",
+          "minimum": 0,
+          "default": 40.0,
+          "description": "WARN cutoff: flag BORDERLINE_DEPTH if depth is below this value."
+        },
+        "warn_pct_mapped": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 95.0,
+          "description": "WARN cutoff: flag BORDERLINE_PCT_MAPPED if mapped percentage is below this value."
+        },
+        "warn_genome_cov_10x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 97.0,
+          "description": "WARN cutoff: flag BORDERLINE_GENOME_COV_10X if breadth >=10x is below this value."
+        },
+        "warn_contamination_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 2.0,
+          "description": "WARN cutoff: flag BORDERLINE_CONTAMINATION if non-MTBC reads exceed this value."
+        },
+        "warn_q30_rate_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 80.0,
+          "description": "WARN cutoff: flag LOW_Q30_RATE if post-trim Q30 rate is below this value."
+        },
+        "kraken2_db": {
+          "type": ["string", "null"],
+          "format": "directory-path",
+          "default": null,
+          "description": "Optional path to a local Kraken2 database directory (see scripts/fetch_kraken2_db.sh)."
+        },
+        "build_synthetic_kraken2_db": {
+          "type": "boolean",
+          "default": false,
+          "description": "Build a tiny deterministic MTB+decoy Kraken2 test database inside work/ for CI testing."
+        },
+        "require_contamination_check": {
+          "type": "boolean",
+          "default": false,
+          "description": "Fail samples if Kraken2 contamination report is unavailable."
         }
       }
     },
@@ -114,7 +181,7 @@
   "allOf": [
     { "$ref": "#/$defs/input_output_options" },
     { "$ref": "#/$defs/tbprofiler_options" },
-    { "$ref": "#/$defs/qc_threshold_options" },
+    { "$ref": "#/$defs/qc_gate_options" },
     { "$ref": "#/$defs/max_job_request_options" }
   ]
 }
