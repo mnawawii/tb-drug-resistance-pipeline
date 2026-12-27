@@ -4,16 +4,20 @@ process TBPROFILER_PROFILE {
     container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659aa9bc30c161445ef70f6afef2a7e75c4fc678ef793dd46195dec2c38f'
 
     publishDir "${params.outdir}/tbprofiler", mode: 'copy', pattern: "results/*.results.{json,txt,csv}", saveAs: { filename -> file(filename).name }
+    publishDir "${params.outdir}/aligned",    mode: 'copy', pattern: "results/*.bam{,.bai}",             saveAs: { filename -> file(filename).name }
+    publishDir "${params.outdir}/variants",   mode: 'copy', pattern: "results/*.vcf.gz{,.tbi}",          saveAs: { filename -> file(filename).name }
 
     input:
     tuple val(sample_id), path(reads)
 
     output:
-    tuple val(sample_id), path("results/${sample_id}.results.json"), emit: json
-    path "results/${sample_id}.genome_cov.json",                     emit: genome_cov
-    path "results/${sample_id}.results.txt",                         emit: txt
-    path "results/${sample_id}.results.csv",                         emit: csv
-    path "versions.yml",                                             emit: versions
+    tuple val(sample_id), path("results/${sample_id}.results.json"),                                    emit: json
+    tuple val(sample_id), path("results/${sample_id}.bam"), path("results/${sample_id}.bam.bai"),       emit: bam
+    tuple val(sample_id), path("results/${sample_id}.vcf.gz"), path("results/${sample_id}.vcf.gz.tbi"), emit: vcf
+    path "results/${sample_id}.genome_cov.json",                                                        emit: genome_cov
+    path "results/${sample_id}.results.txt",                                                            emit: txt
+    path "results/${sample_id}.results.csv",                                                            emit: csv
+    path "versions.yml",                                                                                emit: versions
 
     script:
     """
@@ -47,7 +51,7 @@ process TBPROFILER_PROFILE {
         --dir . \\
         --temp tmp
 
-    # Measure exact H37Rv whole-genome breadth (>=10x) and mean depth before deleting BAM
+    # Measure exact H37Rv whole-genome breadth (>=10x) and mean depth
     samtools depth -a bam/${sample_id}.bam | awk '
         BEGIN { total = 0; cov10 = 0; sum = 0 }
         { total++; sum += \$3; if (\$3 >= 10) cov10++ }
@@ -58,7 +62,41 @@ process TBPROFILER_PROFILE {
         }
     ' > results/${sample_id}.genome_cov.json
 
-    # Clean up large intermediate BAM/VCF files inside work dir
+    # Retain indexed BAM for downstream re-annotation, heteroresistance (Phase 5), and phylogeny (Phase 6)
+    mv bam/${sample_id}.bam results/${sample_id}.bam
+    if [ -f bam/${sample_id}.bam.bai ]; then
+        mv bam/${sample_id}.bam.bai results/${sample_id}.bam.bai
+    else
+        samtools index -@ ${task.cpus} results/${sample_id}.bam
+    fi
+
+    # Retain bgzipped, tabix-indexed VCF (prefer target/filtered VCF emitted by TB-Profiler)
+    VCF_SRC=""
+    for cand in \\
+        "vcf/${sample_id}.targets.csq.vcf.gz" \\
+        "vcf/${sample_id}.targets.vcf.gz" \\
+        "vcf/${sample_id}.vcf.gz" \\
+        "vcf/${sample_id}.targets.vcf" \\
+        "vcf/${sample_id}.vcf"; do
+        if [ -f "\$cand" ]; then
+            VCF_SRC="\$cand"
+            break
+        fi
+    done
+    if [ -z "\$VCF_SRC" ]; then
+        VCF_SRC=\$(find vcf -maxdepth 1 -type f \\( -name "*.vcf.gz" -o -name "*.vcf" \\) | sort | head -n 1 || true)
+    fi
+    if [ -z "\$VCF_SRC" ]; then
+        echo "ERROR: No VCF file found in vcf/ for ${sample_id}" >&2
+        exit 1
+    fi
+    if [[ "\$VCF_SRC" == *.vcf.gz ]]; then
+        bcftools view -Oz -o results/${sample_id}.vcf.gz "\$VCF_SRC"
+    else
+        bcftools view -Oz -o results/${sample_id}.vcf.gz "\$VCF_SRC"
+    fi
+    bcftools index -t results/${sample_id}.vcf.gz
+
     rm -rf bam vcf tmp
     chmod -R a+rwX results
 
