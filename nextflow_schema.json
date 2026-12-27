@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/mnawawii/tb-drug-resistance-pipeline/main/nextflow_schema.json",
+  "title": "tb-drug-resistance-pipeline parameters",
+  "description": "Reproducible Nextflow DSL2 pipeline for M. tuberculosis WGS drug-resistance prediction and pDST validation (research use only).",
+  "type": "object",
+  "$defs": {
+    "input_output_options": {
+      "title": "Input/output options",
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "string",
+          "format": "file-path",
+          "default": "./samplesheet.v1.csv",
+          "description": "Path to Samplesheet v1 CSV file supporting local FASTQ paths or remote ENA URLs."
+        },
+        "outdir": {
+          "type": "string",
+          "format": "directory-path",
+          "default": "./results",
+          "description": "Output directory where results are published."
+        },
+        "limit": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "default": null,
+          "description": "Optional maximum number of samples to process."
+        },
+        "allow_legacy_samplesheet": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow legacy 3-column samplesheets with a deprecation warning."
+        },
+        "synthetic_test": {
+          "type": "boolean",
+          "default": false,
+          "description": "Generate synthetic H37Rv rpoB p.Ser450Leu paired-end reads inside work/ for CI smoke testing."
+        }
+      }
+    },
+    "tbprofiler_options": {
+      "title": "TB-Profiler database options",
+      "type": "object",
+      "properties": {
+        "tbprofiler_db": {
+          "type": "string",
+          "default": "who_v3",
+          "description": "Pinned TB-Profiler resistance database name."
+        },
+        "tbprofiler_db_commit": {
+          "type": "string",
+          "default": "618cf0ff",
+          "description": "Expected TB-Profiler database commit hash asserted at runtime."
+        }
+      }
+    },
+    "qc_threshold_options": {
+      "title": "WGS QC threshold options",
+      "type": "object",
+      "properties": {
+        "min_mean_depth": {
+          "type": "number",
+          "minimum": 0,
+          "default": 30.0,
+          "description": "Minimum median genome/target depth (x) required to pass QC."
+        },
+        "min_pct_mapped": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 90.0,
+          "description": "Minimum percentage of trimmed reads mapped to H37Rv."
+        },
+        "min_genome_cov_10x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 95.0,
+          "description": "Minimum percentage of the H37Rv genome covered at >=10x depth."
+        },
+        "qc_depth_metric": {
+          "type": "string",
+          "enum": ["genome", "target"],
+          "default": "genome",
+          "description": "Depth metric evaluated against min_mean_depth ('genome' for WGS, 'target' for targeted/synthetic CI test)."
+        }
+      }
+    },
+    "max_job_request_options": {
+      "title": "Max job request options",
+      "type": "object",
+      "properties": {
+        "max_cpus": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 4,
+          "description": "Maximum number of CPUs that can be requested by any single process."
+        },
+        "max_memory": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+)?\\.?\\s*(B|KB|MB|GB|TB)$",
+          "default": "12.GB",
+          "description": "Maximum memory that can be requested by any single process."
+        },
+        "help": {
+          "type": "boolean",
+          "default": false,
+          "description": "Display pipeline help message and exit."
+        }
+      }
+    }
+  },
+  "allOf": [
+    { "$ref": "#/$defs/input_output_options" },
+    { "$ref": "#/$defs/tbprofiler_options" },
+    { "$ref": "#/$defs/qc_threshold_options" },
+    { "$ref": "#/$defs/max_job_request_options" }
+  ]
+}
