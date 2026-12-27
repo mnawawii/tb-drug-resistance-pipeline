@@ -63,9 +63,20 @@ nextflow_pipeline {
             assert failManifest.exists()
 
             def batchManifest = path("${outputDir}/manifests/batch_SYNTHETIC-GATE-01.manifest.v1.json")
+            def batchReport   = path("${outputDir}/reports/batch_SYNTHETIC-GATE-01.report.html")
+            def passReport    = path("${outputDir}/reports/samples/synthetic_h37rv_rpoB_S450L.report.html")
+            def hetReport     = path("${outputDir}/reports/samples/synthetic_het_embB_Q497R_5pct.report.html")
+            def failReport    = path("${outputDir}/reports/samples/synthetic_contaminated_fail.report.html")
             def mqcFile       = path("${outputDir}/multiqc/multiqc_report.html")
             assert batchManifest.exists()
+            assert batchReport.exists()
+            assert passReport.exists()
+            assert hetReport.exists()
+            assert failReport.exists()
             assert mqcFile.exists()
+            assert batchReport.text.contains("RESEARCH USE ONLY")
+            assert hetReport.text.contains("p.Gln497Arg")
+            assert failReport.text.contains("Downstream Interpretation Gated Off")
 
             def pm = slurper.parseText(passManifest.text)
             assert pm.qc.status == "PASS"

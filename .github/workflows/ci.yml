@@ -26,10 +26,11 @@ jobs:
           python3 docs/contracts/validate_contracts.py self-check
           python3 docs/contracts/validate_contracts.py samplesheet samplesheet.v1.csv
 
-      - name: Run Python unit tests & baseline figure regeneration check
+      - name: Run Python unit tests, baseline figure parity, and privacy/PII scan
         run: |
           python3 -m unittest discover -s tests -v
           python3 scripts/run_validation_and_figures.py --verify-baseline
+          python3 scripts/scan_private_data.py
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -56,7 +57,7 @@ jobs:
         run: |
           nextflow run main.nf --help
 
-      - name: Run nf-test suite (QC gate, Kraken2 gating, independent WHO v3 re-annotation, heteroresistance, manifests)
+      - name: Run nf-test suite (QC gate, Kraken2 gating, independent WHO v3 re-annotation, heteroresistance, phylogeny, manifests, reports)
         run: |
           nf-test test --profile docker
 
@@ -64,10 +65,11 @@ jobs:
         run: |
           nextflow run main.nf -profile test,docker
 
-      - name: Verify synthetic test outputs (QC gate, rpoB S450L, independent re-annotation, heteroresistance, validated manifests, MultiQC)
+      - name: Verify synthetic test outputs (QC gate, rpoB S450L, independent re-annotation, heteroresistance, validated manifests, HTML reports, MultiQC)
         run: |
           python3 docs/contracts/validate_contracts.py sample-manifest results_test/manifests/samples/synthetic_h37rv_rpoB_S450L.manifest.v1.json
           python3 docs/contracts/validate_contracts.py batch-manifest results_test/manifests/batch_SYNTHETIC-TEST-01.manifest.v1.json
+          python3 scripts/check_report_accessibility.py results_test/reports/batch_SYNTHETIC-TEST-01.report.html results_test/reports/samples/synthetic_h37rv_rpoB_S450L.report.html
           python3 - <<'EOF'
           import json
           from pathlib import Path
@@ -78,8 +80,10 @@ jobs:
           manifest_path = Path("results_test/manifests/samples/synthetic_h37rv_rpoB_S450L.manifest.v1.json")
           cmp_path = Path("results_test/interpretation/synthetic_h37rv_rpoB_S450L.interpretation_comparison.json")
           het_path = Path("results_test/heteroresistance/synthetic_h37rv_rpoB_S450L.heteroresistance.json")
+          rep_batch = Path("results_test/reports/batch_SYNTHETIC-TEST-01.report.html")
+          rep_sample = Path("results_test/reports/samples/synthetic_h37rv_rpoB_S450L.report.html")
 
-          for p in (qc_path, tbp_path, mqc_path, manifest_path, cmp_path, het_path):
+          for p in (qc_path, tbp_path, mqc_path, manifest_path, cmp_path, het_path, rep_batch, rep_sample):
               assert p.is_file(), f"Missing expected output: {p}"
 
           qc = json.loads(qc_path.read_text())
@@ -102,7 +106,7 @@ jobs:
           rif = next(r for r in man["resistance"] if r["drug_code"] == "RIF")
           assert rif["call"] == "R"
           assert man["heteroresistance_flags"] == []
-          print("CI VERIFICATION PASSED: QC Gate PASS, independent WHO v3 re-annotation 13/13 match, heteroresistance screen clean, valid v1 manifests, MultiQC generated.")
+          print("CI VERIFICATION PASSED: QC Gate PASS, independent WHO v3 re-annotation 13/13 match, heteroresistance screen clean, valid v1 manifests, accessible HTML reports, MultiQC generated.")
           EOF
 
       - name: Upload CI smoke test outputs
@@ -115,5 +119,6 @@ jobs:
             results_test/interpretation/
             results_test/heteroresistance/
             results_test/manifests/
+            results_test/reports/
             results_test/collated/tbprofiler.txt
             results_test/multiqc/multiqc_report.html
