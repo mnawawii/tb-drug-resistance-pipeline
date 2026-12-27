@@ -151,4 +151,85 @@ nextflow_pipeline {
             assert bm.samples[0].resistance == []
         }
     }
+
+    test("Should build masked core-SNP alignment, IQ-TREE phylogeny, 5/12-SNP clusters, manifests, and static SVGs on 6-isolate synthetic cohort") {
+        when {
+            params {
+                synthetic_phylo_test        = true
+                batch_id                    = 'SYNTHETIC-PHYLO-01'
+                outdir                      = "${outputDir}"
+                qc_depth_metric             = 'target'
+                min_mean_depth              = 10.0
+                min_pct_mapped              = 90.0
+                min_genome_cov_10x          = 0.0
+                max_contamination_pct       = 5.0
+                warn_mean_depth             = 15.0
+                warn_genome_cov_10x         = 0.0
+                build_synthetic_kraken2_db  = true
+                require_contamination_check = true
+                mask_dr_genes               = true
+                cluster_snp_threshold       = 12
+                cluster_tight_snp_threshold = 5
+                max_cpus                    = 2
+                max_memory                  = '6.GB'
+            }
+        }
+
+        then {
+            assert workflow.success
+            def slurper = new groovy.json.JsonSlurper()
+
+            def treeFile     = path("${outputDir}/phylogeny/core_snps.treefile")
+            def distJsonFile = path("${outputDir}/phylogeny/snp_distance_matrix.json")
+            def clustFile    = path("${outputDir}/phylogeny/clusters.json")
+            def treeSvg      = path("${outputDir}/phylogeny/figures/phylogeny_annotated.svg")
+            def heatSvg      = path("${outputDir}/phylogeny/figures/snp_distance_heatmap.svg")
+            def batchFile    = path("${outputDir}/manifests/batch_SYNTHETIC-PHYLO-01.manifest.v1.json")
+
+            assert treeFile.exists()
+            assert distJsonFile.exists()
+            assert clustFile.exists()
+            assert treeSvg.exists()
+            assert heatSvg.exists()
+            assert batchFile.exists()
+
+            // Verify exact planted masked SNP distances (PE/PPE & DR-gene SNPs excluded)
+            def dist = slurper.parseText(distJsonFile.text).matrix
+            assert dist["SYNTH-CLUSTA-01"]["SYNTH-CLUSTA-02"] == 3
+            assert dist["SYNTH-CLUSTA-01"]["SYNTH-CLUSTA-03"] == 9
+            assert dist["SYNTH-CLUSTA-02"]["SYNTH-CLUSTA-03"] == 12
+            assert dist["SYNTH-OUTGRP-01"]["SYNTH-OUTGRP-02"] == 30
+
+            // Verify 12-SNP cluster (size 3) vs 5-SNP tight cluster (size 2)
+            def cl = slurper.parseText(clustFile.text)
+            assert cl.masking_stats.total_excluded_mask_bed_calls >= 5
+            assert cl.masking_stats.total_excluded_dr_gene_calls >= 7
+            assert cl.primary_clustering.cluster_count == 1
+            assert cl.primary_clustering.per_sample["SYNTH-CLUSTA-01"].cluster_id == "CLUST-01"
+            assert cl.primary_clustering.per_sample["SYNTH-CLUSTA-02"].cluster_id == "CLUST-01"
+            assert cl.primary_clustering.per_sample["SYNTH-CLUSTA-03"].cluster_id == "CLUST-01"
+            assert cl.primary_clustering.per_sample["SYNTH-OUTGRP-01"].cluster_id == null
+            assert cl.tight_clustering.cluster_count == 1
+            assert cl.tight_clustering.per_sample["SYNTH-CLUSTA-01"].cluster_id == "CLUST-01"
+            assert cl.tight_clustering.per_sample["SYNTH-CLUSTA-02"].cluster_id == "CLUST-01"
+            assert cl.tight_clustering.per_sample["SYNTH-CLUSTA-03"].cluster_id == null
+
+            // Verify batch manifest records clusters & phylogeny artifacts
+            def bm = slurper.parseText(batchFile.text)
+            assert bm.summary.total_samples == 6
+            assert bm.summary.qc_pass == 6
+            assert bm.summary.cluster_count == 1
+            assert bm.artifacts.phylogeny_tree == "results/phylogeny/core_snps.treefile"
+            assert bm.artifacts.snp_distance_matrix == "results/phylogeny/snp_distance_matrix.tsv"
+            def c1 = bm.samples.find { s -> s.sample_id == "SYNTH-CLUSTA-01" }
+            assert c1.cluster.cluster_id == "CLUST-01"
+            assert c1.cluster.nearest_neighbour_id == "SYNTH-CLUSTA-02"
+            assert c1.cluster.nearest_neighbour_snp_distance == 3
+            assert c1.dr_type == "MDR-TB"
+
+            // Verify static SVG disclaimers
+            assert treeSvg.text.contains("NOT AN OUTBREAK DATASET")
+            assert heatSvg.text.contains("NOT AN OUTBREAK DATASET")
+        }
+    }
 }

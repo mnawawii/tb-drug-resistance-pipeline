@@ -1,0 +1,165 @@
+{
+  "disclaimer": "Research use only \u2014 method demonstration on public or synthetic isolates; not an outbreak investigation or validated clinical diagnostic tool.",
+  "parameters": {
+    "mask_dr_genes": true,
+    "core_min_depth": 10,
+    "core_min_af": 0.75,
+    "core_min_call_rate": 0.95,
+    "cluster_snp_threshold": 12,
+    "cluster_tight_snp_threshold": 5
+  },
+  "masking_stats": {
+    "genome_length_bp": 4411532,
+    "mask_bed_bp": 311910,
+    "dr_genes_bed_bp": 133133,
+    "dr_genes_additional_masked_bp": 129449,
+    "total_masked_bp": 441359,
+    "unmasked_genome_bp": 3970173,
+    "core_callable_unmasked_bp": 80126,
+    "candidate_unmasked_snp_sites": 101,
+    "core_polymorphic_snp_sites": 101,
+    "fconst_invariant_counts": {
+      "A": 13832,
+      "C": 26366,
+      "G": 26023,
+      "T": 13804
+    },
+    "total_excluded_mask_bed_calls": 5,
+    "total_excluded_dr_gene_calls": 7
+  },
+  "primary_clustering": {
+    "snp_threshold": 12,
+    "cluster_count": 1,
+    "clustered_sample_count": 3,
+    "singleton_count": 3,
+    "clusters": [
+      {
+        "cluster_id": "CLUST-01",
+        "size": 3,
+        "max_internal_snp_distance": 12,
+        "members": [
+          "SYNTH-CLUSTA-01",
+          "SYNTH-CLUSTA-02",
+          "SYNTH-CLUSTA-03"
+        ]
+      }
+    ],
+    "per_sample": {
+      "SYNTH-CLUSTA-01": {
+        "cluster_id": "CLUST-01",
+        "nearest_neighbour_id": "SYNTH-CLUSTA-02",
+        "nearest_neighbour_snp_distance": 3,
+        "snp_threshold": 12,
+        "cluster_size": 3,
+        "method": "single_linkage_masked_core_snp"
+      },
+      "SYNTH-CLUSTA-02": {
+        "cluster_id": "CLUST-01",
+        "nearest_neighbour_id": "SYNTH-CLUSTA-01",
+        "nearest_neighbour_snp_distance": 3,
+        "snp_threshold": 12,
+        "cluster_size": 3,
+        "method": "single_linkage_masked_core_snp"
+      },
+      "SYNTH-CLUSTA-03": {
+        "cluster_id": "CLUST-01",
+        "nearest_neighbour_id": "SYNTH-CLUSTA-01",
+        "nearest_neighbour_snp_distance": 9,
+        "snp_threshold": 12,
+        "cluster_size": 3,
+        "method": "single_linkage_masked_core_snp"
+      },
+      "SYNTH-H37RV-WT": {
+        "cluster_id": null,
+        "nearest_neighbour_id": "SYNTH-CLUSTA-01",
+        "nearest_neighbour_snp_distance": 36,
+        "snp_threshold": 12,
+        "cluster_size": 1,
+        "method": "single_linkage_masked_core_snp"
+      },
+      "SYNTH-OUTGRP-01": {
+        "cluster_id": null,
+        "nearest_neighbour_id": "SYNTH-OUTGRP-02",
+        "nearest_neighbour_snp_distance": 30,
+        "snp_threshold": 12,
+        "cluster_size": 1,
+        "method": "single_linkage_masked_core_snp"
+      },
+      "SYNTH-OUTGRP-02": {
+        "cluster_id": null,
+        "nearest_neighbour_id": "SYNTH-OUTGRP-01",
+        "nearest_neighbour_snp_distance": 30,
+        "snp_threshold": 12,
+        "cluster_size": 1,
+        "method": "single_linkage_masked_core_snp"
+      }
+    }
+  },
+  "tight_clustering": {
+    "snp_threshold": 5,
+    "cluster_count": 1,
+    "clustered_sample_count": 2,
+    "singleton_count": 4,
+    "clusters": [
+      {
+        "cluster_id": "CLUST-01",
+        "size": 2,
+        "max_internal_snp_distance": 3,
+        "members": [
+          "SYNTH-CLUSTA-01",
+          "SYNTH-CLUSTA-02"
+        ]
+      }
+    ],
+    "per_sample": {
+      "SYNTH-CLUSTA-01": {
+        "cluster_id": "CLUST-01",
+        "nearest_neighbour_id": "SYNTH-CLUSTA-02",
+        "nearest_neighbour_snp_distance": 3,
+        "snp_threshold": 5,
+        "cluster_size": 2,
+        "method": "single_linkage_masked_core_snp"
+      },
+      "SYNTH-CLUSTA-02": {
+        "cluster_id": "CLUST-01",
+        "nearest_neighbour_id": "SYNTH-CLUSTA-01",
+        "nearest_neighbour_snp_distance": 3,
+        "snp_threshold": 5,
+        "cluster_size": 2,
+        "method": "single_linkage_masked_core_snp"
+      },
+      "SYNTH-CLUSTA-03": {
+        "cluster_id": null,
+        "nearest_neighbour_id": "SYNTH-CLUSTA-01",
+        "nearest_neighbour_snp_distance": 9,
+        "snp_threshold": 5,
+        "cluster_size": 1,
+        "method": "single_linkage_masked_core_snp"
+      },
+      "SYNTH-H37RV-WT": {
+        "cluster_id": null,
+        "nearest_neighbour_id": "SYNTH-CLUSTA-01",
+        "nearest_neighbour_snp_distance": 36,
+        "snp_threshold": 5,
+        "cluster_size": 1,
+        "method": "single_linkage_masked_core_snp"
+      },
+      "SYNTH-OUTGRP-01": {
+        "cluster_id": null,
+        "nearest_neighbour_id": "SYNTH-OUTGRP-02",
+        "nearest_neighbour_snp_distance": 30,
+        "snp_threshold": 5,
+        "cluster_size": 1,
+        "method": "single_linkage_masked_core_snp"
+      },
+      "SYNTH-OUTGRP-02": {
+        "cluster_id": null,
+        "nearest_neighbour_id": "SYNTH-OUTGRP-01",
+        "nearest_neighbour_snp_distance": 30,
+        "snp_threshold": 5,
+        "cluster_size": 1,
+        "method": "single_linkage_masked_core_snp"
+      }
+    }
+  }
+}

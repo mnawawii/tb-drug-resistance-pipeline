@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1121" height="386" viewBox="0 0 1121 386" role="img" aria-label="Annotated M. tuberculosis core-SNP maximum-likelihood phylogeny">
+<style>text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0f172a; }.title { font-size: 16px; font-weight: 700; }.subtitle { font-size: 11px; fill: #991b1b; font-weight: 600; }.hdr { font-size: 10px; font-weight: 700; fill: #475569; text-transform: uppercase; }.sid { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }.pill { font-size: 10px; font-weight: 600; }.cell-txt { font-size: 9.5px; font-weight: 700; text-anchor: middle; }.boot { font-size: 8.5px; fill: #475569; }.foot { font-size: 10px; fill: #475569; }</style>
+<rect x="0" y="0" width="1121" height="386" fill="#ffffff"/>
+<text x="28" y="26" class="title">M. tuberculosis Masked Core-SNP Maximum-Likelihood Phylogeny (IQ-TREE GTR+G)</text>
+<text x="28" y="44" class="subtitle">RESEARCH USE ONLY — METHOD DEMONSTRATION (NOT AN OUTBREAK DATASET OR CLINICAL DIAGNOSTIC)</text>
+<line x1="28" y1="54" x2="1101" y2="54" stroke="#cbd5e1" stroke-width="1"/>
+<text x="28" y="78" class="hdr">Midpoint-Rooted ML Tree</text>
+<text x="334" y="78" class="hdr">Sample ID</text>
+<text x="509" y="78" class="hdr">Lineage</text>
+<text x="621" y="78" class="hdr">DR Profile</text>
+<text x="727.0" y="78" class="hdr" text-anchor="middle">RIF</text>
+<text x="751.0" y="78" class="hdr" text-anchor="middle">INH</text>
+<text x="775.0" y="78" class="hdr" text-anchor="middle">EMB</text>
+<text x="799.0" y="78" class="hdr" text-anchor="middle">PZA</text>
+<text x="823.0" y="78" class="hdr" text-anchor="middle">LEV</text>
+<text x="847.0" y="78" class="hdr" text-anchor="middle">MXF</text>
+<text x="871.0" y="78" class="hdr" text-anchor="middle">BDQ</text>
+<text x="895.0" y="78" class="hdr" text-anchor="middle">AMI</text>
+<text x="921" y="78" class="hdr">Clusters (&le;12 / &le;5 SNPs) &amp; NN</text>
+<rect x="328" y="126" width="775" height="34" fill="#f8fafc"/>
+<rect x="328" y="194" width="775" height="34" fill="#f8fafc"/>
+<rect x="328" y="262" width="775" height="34" fill="#f8fafc"/>
+<line x1="28.0" y1="134.5" x2="28.0" y2="236.5" stroke="#334155" stroke-width="1.6"/>
+<line x1="28.0" y1="134.5" x2="253.9" y2="134.5" stroke="#334155" stroke-width="1.6"/>
+<line x1="253.9" y1="109.0" x2="253.9" y2="160.0" stroke="#334155" stroke-width="1.6"/>
+<line x1="253.9" y1="109.0" x2="275.0" y2="109.0" stroke="#334155" stroke-width="1.6"/>
+<line x1="277.0" y1="109.0" x2="326.0" y2="109.0" stroke="#cbd5e1" stroke-dasharray="2,2" stroke-width="1"/>
+<circle cx="275.0" cy="109.0" r="3.2" fill="#0f766e"/>
+<line x1="253.9" y1="160.0" x2="254.4" y2="160.0" stroke="#334155" stroke-width="1.6"/>
+<line x1="254.4" y1="143.0" x2="254.4" y2="177.0" stroke="#334155" stroke-width="1.6"/>
+<line x1="254.4" y1="143.0" x2="255.0" y2="143.0" stroke="#334155" stroke-width="1.6"/>
+<line x1="257.0" y1="143.0" x2="326.0" y2="143.0" stroke="#cbd5e1" stroke-dasharray="2,2" stroke-width="1"/>
+<circle cx="255.0" cy="143.0" r="3.2" fill="#0f766e"/>
+<line x1="254.4" y1="177.0" x2="318.0" y2="177.0" stroke="#334155" stroke-width="1.6"/>
+<line x1="320.0" y1="177.0" x2="326.0" y2="177.0" stroke="#cbd5e1" stroke-dasharray="2,2" stroke-width="1"/>
+<circle cx="318.0" cy="177.0" r="3.2" fill="#0f766e"/>
+<line x1="28.0" y1="236.5" x2="28.3" y2="236.5" stroke="#334155" stroke-width="1.6"/>
+<line x1="28.3" y1="211.0" x2="28.3" y2="262.0" stroke="#334155" stroke-width="1.6"/>
+<text x="24.3" y="232.5" class="boot" text-anchor="end">100</text>
+<line x1="28.3" y1="211.0" x2="56.4" y2="211.0" stroke="#334155" stroke-width="1.6"/>
+<line x1="58.4" y1="211.0" x2="326.0" y2="211.0" stroke="#cbd5e1" stroke-dasharray="2,2" stroke-width="1"/>
+<circle cx="56.4" cy="211.0" r="3.2" fill="#0f766e"/>
+<line x1="28.3" y1="262.0" x2="190.9" y2="262.0" stroke="#334155" stroke-width="1.6"/>
+<line x1="190.9" y1="245.0" x2="190.9" y2="279.0" stroke="#334155" stroke-width="1.6"/>
+<text x="186.9" y="258.0" class="boot" text-anchor="end">100</text>
+<line x1="190.9" y1="245.0" x2="275.6" y2="245.0" stroke="#334155" stroke-width="1.6"/>
+<line x1="277.6" y1="245.0" x2="326.0" y2="245.0" stroke="#cbd5e1" stroke-dasharray="2,2" stroke-width="1"/>
+<circle cx="275.6" cy="245.0" r="3.2" fill="#0f766e"/>
+<line x1="190.9" y1="279.0" x2="318.0" y2="279.0" stroke="#334155" stroke-width="1.6"/>
+<line x1="320.0" y1="279.0" x2="326.0" y2="279.0" stroke="#cbd5e1" stroke-dasharray="2,2" stroke-width="1"/>
+<circle cx="318.0" cy="279.0" r="3.2" fill="#0f766e"/>
+<text x="334" y="113.0" class="sid">SYNTH-CLUSTA-02</text>
+<rect x="509" y="99.0" width="102" height="20" rx="4" fill="#f1f5f9" stroke="#475569" stroke-width="0.8"/>
+<text x="560" y="112.5" class="pill" text-anchor="middle" style="fill:#475569">lineage2.2.1;l</text>
+<rect x="621" y="99.0" width="84" height="20" rx="4" fill="#fee2e2" stroke="#b91c1c" stroke-width="0.8"/>
+<text x="663" y="112.5" class="pill" text-anchor="middle" style="fill:#b91c1c">MDR-TB</text>
+<rect x="717" y="100.0" width="20" height="18" rx="3" fill="#dc2626"/>
+<text x="727.0" y="112.5" class="cell-txt" style="fill:#ffffff">R</text>
+<rect x="741" y="100.0" width="20" height="18" rx="3" fill="#dc2626"/>
+<text x="751.0" y="112.5" class="cell-txt" style="fill:#ffffff">R</text>
+<rect x="765" y="100.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="775.0" y="112.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="789" y="100.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="799.0" y="112.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="813" y="100.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="823.0" y="112.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="837" y="100.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="847.0" y="112.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="861" y="100.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="871.0" y="112.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="885" y="100.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="895.0" y="112.5" class="cell-txt" style="fill:#334155">S</text>
+<text x="921" y="113.0" class="pill" style="fill:#0f766e">CLUST-01 / CLUST-01 (NN=3 SNP)</text>
+<text x="334" y="147.0" class="sid">SYNTH-CLUSTA-01</text>
+<rect x="509" y="133.0" width="102" height="20" rx="4" fill="#f1f5f9" stroke="#475569" stroke-width="0.8"/>
+<text x="560" y="146.5" class="pill" text-anchor="middle" style="fill:#475569">lineage2.2.1;l</text>
+<rect x="621" y="133.0" width="84" height="20" rx="4" fill="#fee2e2" stroke="#b91c1c" stroke-width="0.8"/>
+<text x="663" y="146.5" class="pill" text-anchor="middle" style="fill:#b91c1c">MDR-TB</text>
+<rect x="717" y="134.0" width="20" height="18" rx="3" fill="#dc2626"/>
+<text x="727.0" y="146.5" class="cell-txt" style="fill:#ffffff">R</text>
+<rect x="741" y="134.0" width="20" height="18" rx="3" fill="#dc2626"/>
+<text x="751.0" y="146.5" class="cell-txt" style="fill:#ffffff">R</text>
+<rect x="765" y="134.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="775.0" y="146.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="789" y="134.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="799.0" y="146.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="813" y="134.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="823.0" y="146.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="837" y="134.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="847.0" y="146.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="861" y="134.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="871.0" y="146.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="885" y="134.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="895.0" y="146.5" class="cell-txt" style="fill:#334155">S</text>
+<text x="921" y="147.0" class="pill" style="fill:#0f766e">CLUST-01 / CLUST-01 (NN=3 SNP)</text>
+<text x="334" y="181.0" class="sid">SYNTH-CLUSTA-03</text>
+<rect x="509" y="167.0" width="102" height="20" rx="4" fill="#f1f5f9" stroke="#475569" stroke-width="0.8"/>
+<text x="560" y="180.5" class="pill" text-anchor="middle" style="fill:#475569">lineage2.2.1;l</text>
+<rect x="621" y="167.0" width="84" height="20" rx="4" fill="#fee2e2" stroke="#b91c1c" stroke-width="0.8"/>
+<text x="663" y="180.5" class="pill" text-anchor="middle" style="fill:#b91c1c">MDR-TB</text>
+<rect x="717" y="168.0" width="20" height="18" rx="3" fill="#dc2626"/>
+<text x="727.0" y="180.5" class="cell-txt" style="fill:#ffffff">R</text>
+<rect x="741" y="168.0" width="20" height="18" rx="3" fill="#dc2626"/>
+<text x="751.0" y="180.5" class="cell-txt" style="fill:#ffffff">R</text>
+<rect x="765" y="168.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="775.0" y="180.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="789" y="168.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="799.0" y="180.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="813" y="168.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="823.0" y="180.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="837" y="168.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="847.0" y="180.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="861" y="168.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="871.0" y="180.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="885" y="168.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="895.0" y="180.5" class="cell-txt" style="fill:#334155">S</text>
+<text x="921" y="181.0" class="pill" style="fill:#0f766e">CLUST-01 / Singleton (NN=9 SNP)</text>
+<text x="334" y="215.0" class="sid">SYNTH-H37RV-WT</text>
+<rect x="509" y="201.0" width="102" height="20" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="0.8"/>
+<text x="560" y="214.5" class="pill" text-anchor="middle" style="fill:#15803d">lineage4.9</text>
+<rect x="621" y="201.0" width="84" height="20" rx="4" fill="#dcfce7" stroke="#166534" stroke-width="0.8"/>
+<text x="663" y="214.5" class="pill" text-anchor="middle" style="fill:#166534">Susceptible</text>
+<rect x="717" y="202.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="727.0" y="214.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="741" y="202.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="751.0" y="214.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="765" y="202.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="775.0" y="214.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="789" y="202.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="799.0" y="214.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="813" y="202.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="823.0" y="214.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="837" y="202.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="847.0" y="214.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="861" y="202.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="871.0" y="214.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="885" y="202.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="895.0" y="214.5" class="cell-txt" style="fill:#334155">S</text>
+<text x="921" y="215.0" class="pill" style="fill:#64748b">Singleton / Singleton (NN=36 SNP)</text>
+<text x="334" y="249.0" class="sid">SYNTH-OUTGRP-01</text>
+<rect x="509" y="235.0" width="102" height="20" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="0.8"/>
+<text x="560" y="248.5" class="pill" text-anchor="middle" style="fill:#15803d">lineage4.3.3</text>
+<rect x="621" y="235.0" width="84" height="20" rx="4" fill="#dcfce7" stroke="#166534" stroke-width="0.8"/>
+<text x="663" y="248.5" class="pill" text-anchor="middle" style="fill:#166534">Susceptible</text>
+<rect x="717" y="236.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="727.0" y="248.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="741" y="236.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="751.0" y="248.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="765" y="236.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="775.0" y="248.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="789" y="236.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="799.0" y="248.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="813" y="236.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="823.0" y="248.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="837" y="236.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="847.0" y="248.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="861" y="236.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="871.0" y="248.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="885" y="236.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="895.0" y="248.5" class="cell-txt" style="fill:#334155">S</text>
+<text x="921" y="249.0" class="pill" style="fill:#64748b">Singleton / Singleton (NN=30 SNP)</text>
+<text x="334" y="283.0" class="sid">SYNTH-OUTGRP-02</text>
+<rect x="509" y="269.0" width="102" height="20" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="0.8"/>
+<text x="560" y="282.5" class="pill" text-anchor="middle" style="fill:#15803d">lineage4.3.3</text>
+<rect x="621" y="269.0" width="84" height="20" rx="4" fill="#ffedd5" stroke="#9a3412" stroke-width="0.8"/>
+<text x="663" y="282.5" class="pill" text-anchor="middle" style="fill:#9a3412">RR-TB</text>
+<rect x="717" y="270.0" width="20" height="18" rx="3" fill="#dc2626"/>
+<text x="727.0" y="282.5" class="cell-txt" style="fill:#ffffff">R</text>
+<rect x="741" y="270.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="751.0" y="282.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="765" y="270.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="775.0" y="282.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="789" y="270.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="799.0" y="282.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="813" y="270.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="823.0" y="282.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="837" y="270.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="847.0" y="282.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="861" y="270.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="871.0" y="282.5" class="cell-txt" style="fill:#334155">S</text>
+<rect x="885" y="270.0" width="20" height="18" rx="3" fill="#e2e8f0"/>
+<text x="895.0" y="282.5" class="cell-txt" style="fill:#334155">S</text>
+<text x="921" y="283.0" class="pill" style="fill:#64748b">Singleton / Singleton (NN=30 SNP)</text>
+<line x1="28" y1="322" x2="100.5" y2="322" stroke="#0f172a" stroke-width="2"/>
+<text x="28" y="337" class="foot">0.00013 subs/site (~10 SNPs)</text>
+<text x="28" y="368" class="foot">Core SNPs: 101 | Callable unmasked core: 80,126 bp | Mask: who_v3/mask.bed (PE/PPE/repeats) + who_v3/genes.bed (DR loci) | Clusters (12 SNPs): 1, (5 SNPs): 1</text>
+</svg>
