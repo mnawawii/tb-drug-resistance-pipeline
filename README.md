@@ -42,6 +42,7 @@ flowchart LR
     TBP --> MAN
     HET --> MAN
     PHY --> MAN
+    MAN --> HREP["GENERATE_REPORTS<br/>(Manifest-only sample & batch<br/>WCAG-AA print-to-PDF HTML)"]
     PHY --> PLT["PLOT_PHYLOGENY<br/>(Annotated tree & SNP heatmap SVGs)"]
     MAN --> PLT
     FQC --> MQC
@@ -159,6 +160,25 @@ nextflow run main.nf -profile phylo_test,docker
 ```
 
 > **Non-Outbreak Disclaimer:** The 30-isolate CRyPTIC cohort spans 8 global laboratories and is **not an outbreak dataset**; clusters are demonstrations of method and do not prove direct transmission. See [`docs/phylogeny_methodology.md`](docs/phylogeny_methodology.md) and synthetic demo outputs in [`docs/baselines/phylo_demo/`](docs/baselines/phylo_demo/).
+
+### 6. Manifest-Only Sample & Batch Reports (WGS + Synthetic tNGS)
+
+`GENERATE_REPORTS` (`scripts/generate_manifest_reports.py`) reads **only** schema-validated Results Manifest v1 JSONs and emits self-contained, WCAG 2.1 AA high-contrast, `@media print` PDF-ready HTML reports for every sample (`results/reports/samples/<sample_id>.report.html`) and the full batch (`results/reports/batch_<batch_id>.report.html`).
+
+```bash
+# Regenerate unified reports directly from a WGS or synthetic tNGS batch manifest
+python3 scripts/generate_manifest_reports.py \
+  --batch-manifest examples/tngs/batch_SYNTHETIC-TNGS-01.manifest.v1.json \
+  --outdir examples/tngs/reports
+
+# Run WCAG 2.1 AA contrast, semantic heading, non-color-only badge & print CSS checks
+python3 scripts/check_report_accessibility.py examples/tngs/reports/batch_SYNTHETIC-TNGS-01.report.html examples/tngs/reports/samples/*.report.html
+
+# Scan repository for accidental PII, private clinical IDs, or raw sequencing files
+python3 scripts/scan_private_data.py
+```
+
+For laboratories running targeted amplicon sequencing (e.g., Deeplex Myc-TB + MiSeq i100 Plus in R Markdown), see [`docs/tngs_schema_mapping.md`](docs/tngs_schema_mapping.md) and the public synthetic R Markdown template in [`reports/tngs_rmarkdown/tb_tngs_manifest_report.Rmd`](reports/tngs_rmarkdown/tb_tngs_manifest_report.Rmd). All real clinical/RC3ID data remains strictly private.
 
 ## Public Data Sources (Accessed `2026-12-26`)
 

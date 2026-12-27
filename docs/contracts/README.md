@@ -36,7 +36,7 @@ CSV header columns:
 ### Pseudonymous `sample_id` Policy
 
 - **Accepted examples:** `ERR2184327`, `S-26-0001`, `S-26-0001-A1`, `SYN-TB-0001`, `synthetic_h37rv_rpoB_S450L`, `sample1`.
-- **Rejected examples:** `John Doe` (spaces), `1234567890123456` (numeric MRN/NIK), `PT_19900115_01` (embedded `YYYYMMDD` date), `user@lab.org` (email), `../sample` (path traversal).
+- **Rejected examples:** `John Doe` (spaces), `1234567890123456` (numeric MRN/NIK), `PT_19900115_01` (embedded `YYYYMMDD` date), `user@example.com` (email), `../sample` (path traversal).
 
 ---
 
