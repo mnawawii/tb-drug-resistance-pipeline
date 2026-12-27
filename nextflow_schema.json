@@ -26,6 +26,12 @@
           "default": "BATCH-DEFAULT",
           "description": "Fallback batch identifier for Results Manifest v1 when samplesheet rows span multiple batches or synthetic mode is active."
         },
+        "pdst_file": {
+          "type": ["string", "null"],
+          "format": "file-path",
+          "default": null,
+          "description": "Optional pDST phenotypes CSV file to run manifest-driven pDST validation inside the pipeline."
+        },
         "limit": {
           "type": ["integer", "null"],
           "minimum": 1,
@@ -50,7 +56,7 @@
       }
     },
     "tbprofiler_options": {
-      "title": "TB-Profiler database options",
+      "title": "TB-Profiler & Independent Re-Annotation options",
       "type": "object",
       "properties": {
         "tbprofiler_db": {
@@ -62,6 +68,19 @@
           "type": "string",
           "default": "618cf0ff",
           "description": "Expected TB-Profiler database commit hash asserted at runtime."
+        },
+        "interp_min_af": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.10,
+          "description": "Minimum allele frequency for independent VCF WHO v3 re-annotation."
+        },
+        "interp_min_depth": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 10,
+          "description": "Minimum read depth for independent VCF WHO v3 re-annotation."
         }
       }
     },

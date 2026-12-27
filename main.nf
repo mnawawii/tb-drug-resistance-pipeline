@@ -9,7 +9,9 @@ include { MULTIQC              } from './modules/nf-variant-calling/modules/loca
 include { DOWNLOAD_ENA; GENERATE_TEST_READS; GENERATE_CONTAMINATED_TEST_READS } from './modules/download_ena'
 include { QC_GATE                                                             } from './subworkflows/local/qc_gate/main'
 include { TBPROFILER_PROFILE; TBPROFILER_COLLATE                              } from './modules/tbprofiler'
+include { INTERPRET_RESISTANCE                                                } from './modules/interpret_resistance'
 include { BUILD_MANIFESTS                                                     } from './modules/build_manifests'
+include { VALIDATE_PDST                                                       } from './modules/validate_pdst'
 
 def helpMessage() {
     log.info """
@@ -27,12 +29,15 @@ def helpMessage() {
     Optional arguments:
       --outdir <path>                   Output directory [default: ${params.outdir}]
       --batch_id <str>                  Default batch identifier for manifests [default: ${params.batch_id}]
+      --pdst_file <path>                Optional pDST CSV to run standalone validation inside pipeline [default: null]
       --limit <int>                     Optional maximum number of samples to process [default: null]
       --allow_legacy_samplesheet <bool> Accept legacy 3-column samplesheets [default: ${params.allow_legacy_samplesheet}]
       --synthetic_test <bool>           Run built-in H37Rv rpoB p.Ser450Leu synthetic test [default: ${params.synthetic_test}]
       --synthetic_include_fail <bool>   Also synthesize a contaminated FAIL sample to verify QC gating [default: ${params.synthetic_include_fail}]
       --tbprofiler_db <str>             TB-Profiler resistance catalogue [default: ${params.tbprofiler_db}]
       --tbprofiler_db_commit <str>      Expected TB-Profiler DB commit hash [default: ${params.tbprofiler_db_commit}]
+      --interp_min_af <float>           Minimum AF for independent VCF WHO v3 re-annotation [default: ${params.interp_min_af}]
+      --interp_min_depth <int>          Minimum depth for independent VCF WHO v3 re-annotation [default: ${params.interp_min_depth}]
 
     QC Gate thresholds (FAIL blocks interpretation; WARN flags without blocking):
       --qc_depth_metric <str>           Depth metric ('genome' or 'target') [default: ${params.qc_depth_metric}]
@@ -152,13 +157,20 @@ workflow {
     TBPROFILER_PROFILE(QC_GATE.out.passed_reads)
     ch_versions = ch_versions.mix(TBPROFILER_PROFILE.out.versions.first())
 
-    // 4. Collate TB-Profiler predictions across passing samples (skipped automatically if 0 pass)
+    // 4. Independent VCF re-annotation against pinned WHO v3 + TB-Profiler comparison
+    ch_interp_in = TBPROFILER_PROFILE.out.vcf
+        .join(TBPROFILER_PROFILE.out.json, by: 0)
+    ch_vocab_json = Channel.value(file("${projectDir}/docs/contracts/drug_variant_vocabulary.v1.json", checkIfExists: true))
+    ch_reannot_script = Channel.value(file("${projectDir}/scripts/reannotate_vcf_who.py", checkIfExists: true))
+    INTERPRET_RESISTANCE(ch_interp_in, ch_vocab_json, ch_reannot_script)
+
+    // 5. Collate TB-Profiler predictions across passing samples (skipped automatically if 0 pass)
     ch_tb_jsons = TBPROFILER_PROFILE.out.json
         .map { _sample_id, json_file -> json_file }
         .collect()
     TBPROFILER_COLLATE(ch_tb_jsons)
 
-    // 5. Emit and schema-validate Results Manifest v1 (per-sample + batch) & QC summary
+    // 6. Emit and schema-validate Results Manifest v1 (per-sample + batch) & QC summary
     ch_all_decisions = QC_GATE.out.decisions
         .map { _sample_id, decision_file -> decision_file }
         .collect()
@@ -175,7 +187,14 @@ workflow {
         ch_build_script
     )
 
-    // 6. Shared MultiQC aggregation (from pinned nf-variant-calling)
+    // 7. Optional manifest-driven pDST validation when --pdst_file is provided
+    if (params.pdst_file) {
+        ch_pdst = Channel.value(file(params.pdst_file, checkIfExists: true))
+        ch_val_script = Channel.value(file("${projectDir}/scripts/validate_predictions.py", checkIfExists: true))
+        VALIDATE_PDST(BUILD_MANIFESTS.out.batch_manifest, ch_pdst, ch_val_script)
+    }
+
+    // 8. Shared MultiQC aggregation (from pinned nf-variant-calling)
     ch_multiqc_files = Channel.empty()
         .mix(PREPROCESS_QC.out.fastqc_zip.map { _sample_id, zips -> zips })
         .mix(PREPROCESS_QC.out.fastp_json)
