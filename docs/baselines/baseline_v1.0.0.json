@@ -1,0 +1,92 @@
+{
+  "repository": "mnawawii/tb-drug-resistance-pipeline",
+  "recorded_utc": "2026-12-27T07:05:00Z",
+  "baseline_commit": "022b9d4ca201f8704b49ab0440b834b3d4091d1a",
+  "pipeline_version": "1.0.0",
+  "source": "saved_repo_outputs_and_ci_logs",
+  "ci_run": {
+    "workflow": "CI - TB Drug Resistance Pipeline",
+    "run_id": 51964692052,
+    "started_utc": "2026-12-26T14:58:45Z",
+    "conclusion": "success",
+    "nextflow_version": "26.10.9 build 15737",
+    "unit_tests_passed": 9,
+    "unit_tests_total": 9,
+    "synthetic_test": {
+      "sample_id": "synthetic_h37rv_rpoB_S450L",
+      "qc_passed": 1,
+      "qc_failed": 0,
+      "drtype": "RR-TB",
+      "expected_variant": "rpoB p.Ser450Leu",
+      "tasks_succeeded": 7
+    }
+  },
+  "cohort_baseline": {
+    "cohort_size": 30,
+    "sites": 8,
+    "tbprofiler_version": "7.0.1",
+    "catalogue_name": "who_v3",
+    "catalogue_commit": "618cf0ff",
+    "qc_passed": 29,
+    "qc_failed": 1,
+    "qc_failed_samples": [
+      {
+        "sample_id": "ERR2184327",
+        "qc_flags": "LOW_GENOME_COV_10X(<95.0%)",
+        "genome_cov_10x_pct": 87.29,
+        "genome_median_depth": 110.0,
+        "pct_reads_mapped": 99.54
+      }
+    ],
+    "primary_qc_pass": {
+      "concordant": 155,
+      "total_tests": 174,
+      "concordance_pct": 89.08,
+      "tp": 68,
+      "tn": 87,
+      "fp": 11,
+      "fn": 8,
+      "discordant_pairs": 19,
+      "unique_discordant_isolates": [
+        "ERR4796869",
+        "ERR4797695",
+        "ERR4798358",
+        "ERR4809063",
+        "ERR4813274",
+        "ERR4813953"
+      ]
+    },
+    "sensitivity_all_samples": {
+      "concordant": 161,
+      "total_tests": 180,
+      "concordance_pct": 89.44,
+      "tp": 68,
+      "tn": 93,
+      "fp": 11,
+      "fn": 8
+    },
+    "known_heteroresistance_case": {
+      "sample_id": "ERR4813953",
+      "drug": "EMB",
+      "gene": "embB",
+      "change": "p.Gln497Arg",
+      "depth": 98,
+      "af": 0.0918,
+      "source_bucket": "qc_fail_variants"
+    }
+  },
+  "sha256": {
+    "samplesheet.csv": "412ed89f0e6387aae0f5ecef8144dac95d9354777479ec7a19992991e0c0e933",
+    "phenotypes.csv": "35c4a01e75735b4207dc2fee1461f109f7f1da1704a10ad8ec89c5a332039ffd",
+    "data/provenance.json": "367ed3719fb47175954892c27f75f5c01bacbd06a98e1c36010ff8bd660c1a8f",
+    "report/tables/qc_summary.tsv": "84869dd48554027b7e9bea82b47271adc768d063ba4e7f8120a010df92508629",
+    "report/tables/validation_metrics.tsv": "f1a030995d7dc63433c166970acaf5235b4d94e9eb4ea5f1f210c244832f95b5",
+    "report/tables/discordant_cases.tsv": "0844e434b8a30ae67685abd213e9929bab8879456629aadcb9ff7f8b8cd97a83",
+    "report/tables/validation_summary.json": "e8280c5d9123ef7fc1d3130e8ead5f5ef1eead7940442671eac344c53559c88f",
+    "report/figures/lineage_distribution.svg": "5112a2b0611464b8ed1dbfa4ece0b484e89e3921451fafdb7f82ade5a7df2520",
+    "report/figures/performance_wilson_ci.svg": "8d2c8f21c4f6669cd6dbbb80b3bcaf828a7684d72a72d8259773c6afb378343d",
+    "report/figures/qc_coverage_depth.svg": "382967be0cdbf7e9cb5aa64f136ae7d0c26c9a2e72ec181b27b871eff197abc9",
+    "report/figures/resistance_heatmap.svg": "87122f853f15967ba8288f606784f28057536078d0b0261ff75aa2ac611881ae",
+    "report/tb_resistance_report.html": "d0a41524734ed9490186d7ca65e1ebf79f87a6081c1f16e7897d2408d5c14e03"
+  }
+}
