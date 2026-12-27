@@ -1,0 +1,39 @@
+nextflow_pipeline {
+    name "Test tb-drug-resistance-pipeline synthetic H37Rv smoke workflow"
+    script "main.nf"
+
+    test("Should run synthetic H37Rv rpoB p.Ser450Leu test cleanly and emit QC PASS, RR-TB, and MultiQC") {
+        when {
+            params {
+                synthetic_test     = true
+                outdir             = "${outputDir}"
+                qc_depth_metric    = 'target'
+                min_mean_depth     = 10.0
+                min_pct_mapped     = 90.0
+                min_genome_cov_10x = 0.0
+                max_cpus           = 2
+                max_memory         = '6.GB'
+            }
+        }
+
+        then {
+            assert workflow.success
+            def qcFile  = path("${outputDir}/qc/qc_summary.json")
+            def tbpFile = path("${outputDir}/tbprofiler/synthetic_h37rv_rpoB_S450L.results.json")
+            def mqcFile = path("${outputDir}/multiqc/multiqc_report.html")
+
+            assert qcFile.exists()
+            assert tbpFile.exists()
+            assert mqcFile.exists()
+
+            def slurper = new groovy.json.JsonSlurper()
+            def qc = slurper.parseText(qcFile.text)
+            assert qc.passed == 1
+            assert qc.failed == 0
+
+            def tbp = slurper.parseText(tbpFile.text)
+            assert tbp.drtype == "RR-TB"
+            assert tbp.dr_variants.any { v -> v.gene_name == "rpoB" && v.change == "p.Ser450Leu" }
+        }
+    }
+}

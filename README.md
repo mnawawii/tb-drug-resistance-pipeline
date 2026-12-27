@@ -10,21 +10,33 @@ Can a fully containerized, version-pinned whole-genome sequencing (WGS) workflow
 
 This pipeline processes paired-end Illumina WGS reads from the public **CRyPTIC Consortium** compendium (`n = 30` stratified isolates across 8 global sites) using **Nextflow (DSL2)**, **Docker (BioContainers)**, and **TB-Profiler `7.0.1`** with the pinned **`who_v3`** resistance catalogue (`commit 618cf0ff`), then benchmarks genotypic calls against `HIGH`-quality CRyPTIC pDST across six antibiotics (**rifampicin, isoniazid, ethambutol, levofloxacin, moxifloxacin, and amikacin**).
 
-## Workflow Architecture
+## Workflow Architecture & Shared Modules
+
+Core preprocessing, validation, and QC aggregation modules (`VALIDATE_SAMPLESHEET`, `PREPROCESS_QC` [`FASTQC`, `FASTP`], and `MULTIQC`, plus `BWA_ALIGN`/`BCFTOOLS_CALL`) are **reused at a pinned version** from [`nf-variant-calling`](https://github.com/mnawawii/nf-variant-calling) (`v2.0.0`, commit `5d3b64e3ccb0`), verified byte-for-byte in CI via [`modules/nf-variant-calling/MODULES_LOCK.json`](modules/nf-variant-calling/MODULES_LOCK.json) and [`scripts/sync_shared_modules.py`](scripts/sync_shared_modules.py).
 
 ```mermaid
 flowchart LR
-    SS["samplesheet.csv<br/>(ENA URLs + MD5)"] --> DL["DOWNLOAD_ENA<br/>(wget + MD5 check)"]
+    subgraph SHARED["Shared Modules (nf-variant-calling v2.0.0 · SHA-256 locked)"]
+        VS["VALIDATE_SAMPLESHEET<br/>(Samplesheet v1 + Pseudonymous IDs)"]
+        FQC["FASTQC<br/>(0.13.0)"]
+        FP["FASTP<br/>(Q20 & adapter trim)"]
+        MQC["MULTIQC<br/>(Aggregated QC)"]
+    end
+
+    SS["samplesheet.v1.csv<br/>(Local paths or ENA URLs + MD5)"] --> VS
+    VS -->|"Remote URIs"| DL["DOWNLOAD_ENA<br/>(wget + MD5 check)"]
+    VS -->|"Local FASTQs"| FQC
+    VS -->|"Local FASTQs"| FP
     TEST["-profile test<br/>(H37Rv rpoB S450L)"] -.-> GEN["GENERATE_TEST_READS<br/>(synthetic PE150)"]
-    DL --> FQC["FASTQC<br/>(Raw read QC)"]
-    DL --> FP["FASTP<br/>(Q20 & adapter trim)"]
+    DL --> FQC
+    DL --> FP
     GEN -.-> FQC
     GEN -.-> FP
     FP --> TBP["TBPROFILER_PROFILE<br/>(TB-Profiler 7.0.1 + who_v3<br/>+ samtools depth cov10x)"]
     TBP --> COL["TBPROFILER_COLLATE<br/>(Cohort matrix)"]
     TBP --> EQC["EVALUATE_QC<br/>(Flag depth / mapped / cov10x)"]
     FP --> EQC
-    FQC --> MQC["MULTIQC<br/>(Aggregated QC)"]
+    FQC --> MQC
     FP --> MQC
     TBP --> MQC
     TBP --> VAL["validate_predictions.py<br/>(Wilson 95% CIs + Discordances)"]
@@ -33,15 +45,20 @@ flowchart LR
     VAL --> REP["generate_report.py<br/>(HTML Report + SVG Figures)"]
 ```
 
+## Shared Data Contracts
+
+Canonical v1 contracts (Samplesheet v1, Per-Sample & Batch Results Manifest v1, and Drug & Variant Vocabulary v1) live in [`docs/contracts/`](docs/contracts/README.md) and are validated automatically in CI.
+
 ## Pinned Containers & Database
 
-| Component | Version / Pin | Container / Source |
+| Component | Version / Pin | Digest-Pinned Container / Source |
 | :--- | :--- | :--- |
-| FastQC | `0.13.0` | `quay.io/biocontainers/fastqc:0.13.0--hdfd78af_0` |
-| fastp | `1.4.0` | `quay.io/biocontainers/fastp:1.4.0--h43da1c4_0` |
-| TB-Profiler | `7.0.1` | `quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0` |
+| FastQC *(shared)* | `0.13.0` | `quay.io/biocontainers/fastqc:0.13.0--hdfd78af_0@sha256:edb831dc...` |
+| fastp *(shared)* | `1.4.0` | `quay.io/biocontainers/fastp:1.4.0--h43da1c4_0@sha256:7dcc9e12...` |
+| TB-Profiler | `7.0.1` | `quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659a...` |
 | TB-Profiler Resistance DB | `who_v3` (commit `618cf0ff`, `2026-03-11`) | Bundled inside `tb-profiler:7.0.1--pyhdfd78af_0`, programmatically asserted at runtime |
-| MultiQC | `1.35` | `quay.io/biocontainers/multiqc:1.35--pyhdfd78af_2` |
+| MultiQC *(shared)* | `1.35` | `quay.io/biocontainers/multiqc:1.35--pyhdfd78af_2@sha256:ceace1ca...` |
+| Shared Modules | `nf-variant-calling v2.0.0` (`5d3b64e3ccb0`) | `modules/nf-variant-calling/MODULES_LOCK.json` |
 
 ### WGS Quality Control Thresholds (`nextflow.config`)
 
@@ -52,24 +69,31 @@ flowchart LR
 ## Quickstart
 
 ### Prerequisites
-- **Nextflow** `>= 22.10.0` (Java 17+)
-- **Docker**
+- **Nextflow** `>= 22.10.0` (CI pinned to `26.10.9`, Java 21)
+- **Docker** or **Singularity**
+- **nf-test** `0.9.5` (for Nextflow module/pipeline tests)
 - **Python 3.10+** (standard library only — zero external Python dependencies)
 
-### 1. Clone and Run Fast CI Smoke Test (`-profile test,docker`)
+### 1. Clone, Check Contracts/Shared Modules & Run Fast CI Smoke Test (`-profile test,docker`)
 
 Synthesizes targeted H37Rv paired-end reads containing a planted canonical `rpoB p.Ser450Leu` mutation inside `work/` (no FASTQ files are stored in Git), runs all pipeline stages, and finishes in ~1–2 minutes:
 
 ```bash
 git clone https://github.com/mnawawii/tb-drug-resistance-pipeline.git
 cd tb-drug-resistance-pipeline
+python3 scripts/sync_shared_modules.py --check
+python3 docs/contracts/validate_contracts.py self-check
 python3 -m unittest discover -s tests -v
+nextflow run main.nf --help
+nf-test test --profile docker
 nextflow run main.nf -profile test,docker
 ```
 
-### 2. Run on the Public 30-Sample CRyPTIC Cohort
+All CLI parameters are documented in [`nextflow_schema.json`](nextflow_schema.json).
 
-Test one real ENA isolate first, then run all 30 isolates using `-resume`:
+### 2. Run on the Public 30-Sample CRyPTIC Cohort (Samplesheet v1)
+
+Test one real ENA isolate first, then run all 30 isolates using `-resume` (accepts both local FASTQs and ENA URLs via [`samplesheet.v1.csv`](samplesheet.v1.csv)):
 
 ```bash
 # Process 1 isolate first (verifies ENA download, MD5 check, and full WGS profiling)

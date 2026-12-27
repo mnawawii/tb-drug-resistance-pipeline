@@ -1,0 +1,46 @@
+nextflow_workflow {
+    name "Test Shared Subworkflow VALIDATE_SAMPLESHEET in TB Pipeline"
+    script "modules/nf-variant-calling/subworkflows/local/validate_samplesheet/main.nf"
+    workflow "VALIDATE_SAMPLESHEET"
+
+    test("Should parse 30-isolate CRyPTIC Samplesheet v1 with limit=2 as remote ENA reads") {
+        when {
+            workflow {
+                """
+                input[0] = Channel.fromPath("${projectDir}/samplesheet.v1.csv", checkIfExists: true)
+                input[1] = false
+                input[2] = 2
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+            assert workflow.out.remote_reads.size() == 2
+            assert workflow.out.local_reads.size() == 0
+            assert workflow.out.metadata.size() == 2
+            assert workflow.out.metadata.get(0)[1].batch_id == "CRYPTIC-COHORT-30"
+        }
+    }
+
+    test("Should reject non-pseudonymous sample_id in Samplesheet v1") {
+        when {
+            workflow {
+                """
+                def badSheet = file("${outputDir}/bad_tb_sheet.csv")
+                badSheet.text = '''sample_id,fastq_1,fastq_2,platform,assay,batch_id,collection_date,pdst_file
+Patient 01,https://example.org/a_1.fastq.gz,https://example.org/a_2.fastq.gz,illumina,wgs,BATCH01,,
+'''
+                input[0] = Channel.fromPath(badSheet)
+                input[1] = false
+                input[2] = null
+                """
+            }
+        }
+
+        then {
+            assert workflow.failed
+            assert workflow.stdout.join("\n").contains("Invalid pseudonymous sample_id") || workflow.stderr.join("\n").contains("Invalid pseudonymous sample_id")
+        }
+    }
+}
