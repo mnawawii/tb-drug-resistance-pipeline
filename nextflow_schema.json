@@ -52,6 +52,11 @@
           "type": "boolean",
           "default": false,
           "description": "Also synthesize a contaminated failing sample in synthetic_test mode to verify QC gating."
+        },
+        "synthetic_include_het": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also synthesize a 5% AF embB p.Gln497Arg heteroresistance sample in synthetic_test mode."
         }
       }
     },
@@ -173,6 +178,56 @@
         }
       }
     },
+    "heteroresistance_options": {
+      "title": "Exploratory Heteroresistance Screening options",
+      "type": "object",
+      "properties": {
+        "het_min_af": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.03,
+          "description": "Minimum minor allele frequency (AF) required to flag a WHO Group 1/2 resistance variant."
+        },
+        "het_max_af": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.25,
+          "description": "Upper AF bound (exclusive) for flagging minority/sub-threshold resistance variants."
+        },
+        "het_min_depth": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 30,
+          "description": "Minimum total read depth (x) at a candidate heteroresistance locus."
+        },
+        "het_min_alt_reads": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 3,
+          "description": "Minimum alternate-supporting reads at a candidate heteroresistance locus."
+        },
+        "het_min_strand_reads": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 1,
+          "description": "Minimum alternate-supporting reads required on EACH strand (SAF and SAR) to reject strand-biased artifacts."
+        },
+        "het_min_mapq": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 20,
+          "description": "Minimum mapping quality passed to FreeBayes --pooled-continuous."
+        },
+        "het_min_baseq": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 20,
+          "description": "Minimum base quality passed to FreeBayes --pooled-continuous."
+        }
+      }
+    },
     "max_job_request_options": {
       "title": "Max job request options",
       "type": "object",
@@ -200,6 +255,7 @@
   "allOf": [
     { "$ref": "#/$defs/input_output_options" },
     { "$ref": "#/$defs/tbprofiler_options" },
+    { "$ref": "#/$defs/heteroresistance_options" },
     { "$ref": "#/$defs/qc_gate_options" },
     { "$ref": "#/$defs/max_job_request_options" }
   ]

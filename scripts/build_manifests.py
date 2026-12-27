@@ -267,6 +267,26 @@ def _extract_lineage(tb_data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _merge_heteroresistance_flags(
+    external_flags: list[dict[str, Any]],
+    tbprofiler_qc_fail_flags: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """
+    Merge low_freq_caller flags (from DETECT_HETERORESISTANCE) with TB-Profiler
+    qc_fail_variants flags, deduplicating on (drug_code, gene, hgvs) and preferring
+    low_freq_caller when both detect the same variant. Never modifies primary calls.
+    """
+    merged: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str]] = set()
+    for flag in list(external_flags) + list(tbprofiler_qc_fail_flags):
+        key = (str(flag.get("drug_code", "")), str(flag.get("gene", "")), str(flag.get("hgvs", "")))
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(flag)
+    return merged
+
+
 def build_manifests(
     *,
     qc_decisions: list[dict[str, Any]],
@@ -278,6 +298,7 @@ def build_manifests(
     pipeline_name: str,
     pipeline_version: str,
     batch_id: str,
+    heteroresistance_by_sample: dict[str, list[dict[str, Any]]] | None = None,
     generated_at_utc: str | None = None,
     panel_codes: tuple[str, ...] = DEFAULT_PANEL_CODES,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -323,9 +344,11 @@ def build_manifests(
             lineage_obj = _extract_lineage(tb_data)
             raw_drtype = str(tb_data.get("drtype") or "Other")
             dr_type = CANONICAL_DR_TYPES.get(raw_drtype, "Other")
-            resistance, het_flags = _extract_resistance_and_heteroresistance(
+            resistance, tbp_het_flags = _extract_resistance_and_heteroresistance(
                 tb_data, vocab, panel_codes
             )
+            ext_het_flags = (heteroresistance_by_sample or {}).get(sid, [])
+            het_flags = _merge_heteroresistance_flags(ext_het_flags, tbp_het_flags)
             tbp_artifact = f"results/tbprofiler/{sid}.results.json"
 
             if lineage_obj.get("main_lineage"):
@@ -530,12 +553,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build and schema-validate Results Manifest v1 files.")
     parser.add_argument("--qc-decisions-dir", type=Path, required=True)
     parser.add_argument("--tbprofiler-dir", type=Path, required=True)
+    parser.add_argument("--heteroresistance-dir", type=Path, default=None)
     parser.add_argument("--metadata-json", type=Path, required=True)
     parser.add_argument("--reference-info", type=Path, required=True)
     parser.add_argument("--versions-dir", type=Path, default=None)
     parser.add_argument("--contracts-dir", type=Path, required=True)
     parser.add_argument("--pipeline-name", default="tb-drug-resistance-pipeline")
-    parser.add_argument("--pipeline-version", default="1.3.0")
+    parser.add_argument("--pipeline-version", default="1.5.0")
     parser.add_argument("--nextflow-version", default="26.10.9")
     parser.add_argument("--batch-id", default="BATCH-DEFAULT")
     parser.add_argument("--out-manifests-dir", type=Path, required=True)
@@ -563,6 +587,13 @@ def main(argv: list[str] | None = None) -> int:
     for p in sorted(args.tbprofiler_dir.glob("*.results.json")):
         sid = p.name.removesuffix(".results.json")
         tb_by_sample[sid] = json.loads(p.read_text(encoding="utf-8"))
+
+    het_by_sample: dict[str, list[dict[str, Any]]] = {}
+    if args.heteroresistance_dir and args.heteroresistance_dir.exists():
+        for p in sorted(args.heteroresistance_dir.glob("*.heteroresistance.json")):
+            payload = json.loads(p.read_text(encoding="utf-8"))
+            sid = payload.get("sample_id") or p.name.removesuffix(".heteroresistance.json")
+            het_by_sample[sid] = list(payload.get("heteroresistance_flags") or [])
 
     raw_meta = json.loads(args.metadata_json.read_text(encoding="utf-8"))
     if isinstance(raw_meta, list):
@@ -594,6 +625,7 @@ def main(argv: list[str] | None = None) -> int:
         pipeline_name=args.pipeline_name,
         pipeline_version=args.pipeline_version,
         batch_id=effective_batch_id,
+        heteroresistance_by_sample=het_by_sample,
     )
 
     samples_dir = args.out_manifests_dir / "samples"

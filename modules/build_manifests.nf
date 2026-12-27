@@ -8,6 +8,7 @@ process BUILD_MANIFESTS {
     input:
     path qc_decisions
     path tbprofiler_jsons
+    path heteroresistance_jsons
     path metadata_json
     path reference_info
     path version_files, stageAs: 'versions/v*.yml'
@@ -24,17 +25,21 @@ process BUILD_MANIFESTS {
     """
     set -euo pipefail
 
-    mkdir -p qc_in tbp_in manifests/samples
+    mkdir -p qc_in tbp_in het_in manifests/samples
     cp *.qc_decision.json qc_in/
     shopt -s nullglob
     for f in *.results.json; do
         cp "\$f" tbp_in/
+    done
+    for f in *.heteroresistance.json; do
+        cp "\$f" het_in/
     done
     shopt -u nullglob
 
     python3 ${build_script} \\
         --qc-decisions-dir qc_in \\
         --tbprofiler-dir tbp_in \\
+        --heteroresistance-dir het_in \\
         --metadata-json ${metadata_json} \\
         --reference-info ${reference_info} \\
         --versions-dir versions \\

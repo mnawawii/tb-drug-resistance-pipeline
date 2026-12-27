@@ -6,12 +6,13 @@ include { PREPROCESS_QC        } from './modules/nf-variant-calling/subworkflows
 include { MULTIQC              } from './modules/nf-variant-calling/modules/local/multiqc/main'
 
 // TB-specific pipeline modules & subworkflows
-include { DOWNLOAD_ENA; GENERATE_TEST_READS; GENERATE_CONTAMINATED_TEST_READS } from './modules/download_ena'
-include { QC_GATE                                                             } from './subworkflows/local/qc_gate/main'
-include { TBPROFILER_PROFILE; TBPROFILER_COLLATE                              } from './modules/tbprofiler'
-include { INTERPRET_RESISTANCE                                                } from './modules/interpret_resistance'
-include { BUILD_MANIFESTS                                                     } from './modules/build_manifests'
-include { VALIDATE_PDST                                                       } from './modules/validate_pdst'
+include { DOWNLOAD_ENA; GENERATE_TEST_READS; GENERATE_CONTAMINATED_TEST_READS; GENERATE_HETERORESISTANCE_TEST_READS } from './modules/download_ena'
+include { QC_GATE                                                                                                    } from './subworkflows/local/qc_gate/main'
+include { TBPROFILER_PROFILE; TBPROFILER_COLLATE                                                                     } from './modules/tbprofiler'
+include { INTERPRET_RESISTANCE                                                                                       } from './modules/interpret_resistance'
+include { DETECT_HETERORESISTANCE                                                                                    } from './modules/detect_heteroresistance'
+include { BUILD_MANIFESTS                                                                                            } from './modules/build_manifests'
+include { VALIDATE_PDST                                                                                              } from './modules/validate_pdst'
 
 def helpMessage() {
     log.info """
@@ -34,10 +35,20 @@ def helpMessage() {
       --allow_legacy_samplesheet <bool> Accept legacy 3-column samplesheets [default: ${params.allow_legacy_samplesheet}]
       --synthetic_test <bool>           Run built-in H37Rv rpoB p.Ser450Leu synthetic test [default: ${params.synthetic_test}]
       --synthetic_include_fail <bool>   Also synthesize a contaminated FAIL sample to verify QC gating [default: ${params.synthetic_include_fail}]
+      --synthetic_include_het <bool>    Also synthesize a 5% AF embB p.Gln497Arg heteroresistance sample [default: ${params.synthetic_include_het}]
       --tbprofiler_db <str>             TB-Profiler resistance catalogue [default: ${params.tbprofiler_db}]
       --tbprofiler_db_commit <str>      Expected TB-Profiler DB commit hash [default: ${params.tbprofiler_db_commit}]
       --interp_min_af <float>           Minimum AF for independent VCF WHO v3 re-annotation [default: ${params.interp_min_af}]
       --interp_min_depth <int>          Minimum depth for independent VCF WHO v3 re-annotation [default: ${params.interp_min_depth}]
+
+    Heteroresistance screening (exploratory flags only; never alter primary S/R/U calls):
+      --het_min_af <float>              Minimum minor allele frequency to flag [default: ${params.het_min_af}]
+      --het_max_af <float>              Upper AF bound (exclusive) for heteroresistance flagging [default: ${params.het_max_af}]
+      --het_min_depth <int>             Minimum total depth (x) at candidate locus [default: ${params.het_min_depth}]
+      --het_min_alt_reads <int>         Minimum alternate-supporting reads [default: ${params.het_min_alt_reads}]
+      --het_min_strand_reads <int>      Minimum alt reads required on BOTH strands (SAF/SAR) [default: ${params.het_min_strand_reads}]
+      --het_min_mapq <int>              Minimum mapping quality for FreeBayes pooled-continuous [default: ${params.het_min_mapq}]
+      --het_min_baseq <int>             Minimum base quality for FreeBayes pooled-continuous [default: ${params.het_min_baseq}]
 
     QC Gate thresholds (FAIL blocks interpretation; WARN flags without blocking):
       --qc_depth_metric <str>           Depth metric ('genome' or 'target') [default: ${params.qc_depth_metric}]
@@ -84,6 +95,7 @@ workflow {
      Output dir           : ${params.outdir}
      TB-Profiler DB       : ${params.tbprofiler_db} (commit ${params.tbprofiler_db_commit})
      QC Gate FAIL cutoffs : depth>=${params.min_mean_depth}x, mapped>=${params.min_pct_mapped}%, cov10x>=${params.min_genome_cov_10x}%, contam<=${params.max_contamination_pct}%
+     Heteroresistance     : AF [${params.het_min_af}, ${params.het_max_af}), depth>=${params.het_min_depth}x, alt>=${params.het_min_alt_reads}, strand>=${params.het_min_strand_reads}
      Kraken2 DB           : ${params.kraken2_db ?: (params.build_synthetic_kraken2_db ? '(synthetic MTB+decoy CI DB)' : 'disabled')}
     =====================================================================
     """.stripIndent()
@@ -110,6 +122,22 @@ workflow {
             ch_meta_list = ch_meta_list.mix(
                 Channel.of([
                     sample_id      : 'synthetic_contaminated_fail',
+                    batch_id       : params.batch_id,
+                    platform       : 'illumina',
+                    assay          : 'wgs',
+                    collection_date: '',
+                    pdst_file      : '',
+                ])
+            )
+        }
+
+        if (params.synthetic_include_het) {
+            ch_het_id = Channel.of('synthetic_het_embB_Q497R_5pct')
+            GENERATE_HETERORESISTANCE_TEST_READS(ch_het_id)
+            ch_reads = ch_reads.mix(GENERATE_HETERORESISTANCE_TEST_READS.out.reads)
+            ch_meta_list = ch_meta_list.mix(
+                Channel.of([
+                    sample_id      : 'synthetic_het_embB_Q497R_5pct',
                     batch_id       : params.batch_id,
                     platform       : 'illumina',
                     assay          : 'wgs',
@@ -164,15 +192,25 @@ workflow {
     ch_reannot_script = Channel.value(file("${projectDir}/scripts/reannotate_vcf_who.py", checkIfExists: true))
     INTERPRET_RESISTANCE(ch_interp_in, ch_vocab_json, ch_reannot_script)
 
-    // 5. Collate TB-Profiler predictions across passing samples (skipped automatically if 0 pass)
+    // 5. Exploratory sub-threshold & minority heteroresistance screening (never alters primary S/R/U calls)
+    ch_het_in = TBPROFILER_PROFILE.out.bam
+        .join(TBPROFILER_PROFILE.out.json, by: 0)
+    ch_detect_het_script = Channel.value(file("${projectDir}/scripts/detect_heteroresistance.py", checkIfExists: true))
+    DETECT_HETERORESISTANCE(ch_het_in, ch_vocab_json, ch_detect_het_script, ch_reannot_script)
+    ch_versions = ch_versions.mix(DETECT_HETERORESISTANCE.out.versions.first())
+
+    // 6. Collate TB-Profiler predictions across passing samples (skipped automatically if 0 pass)
     ch_tb_jsons = TBPROFILER_PROFILE.out.json
         .map { _sample_id, json_file -> json_file }
         .collect()
     TBPROFILER_COLLATE(ch_tb_jsons)
 
-    // 6. Emit and schema-validate Results Manifest v1 (per-sample + batch) & QC summary
+    // 7. Emit and schema-validate Results Manifest v1 (per-sample + batch) & QC summary
     ch_all_decisions = QC_GATE.out.decisions
         .map { _sample_id, decision_file -> decision_file }
+        .collect()
+    ch_het_jsons = DETECT_HETERORESISTANCE.out.het_json
+        .map { _sample_id, json_file -> json_file }
         .collect()
     ch_contracts_dir = Channel.value(file("${projectDir}/docs/contracts", checkIfExists: true))
     ch_build_script  = Channel.value(file("${projectDir}/scripts/build_manifests.py", checkIfExists: true))
@@ -180,6 +218,7 @@ workflow {
     BUILD_MANIFESTS(
         ch_all_decisions,
         ch_tb_jsons.ifEmpty([]),
+        ch_het_jsons.ifEmpty([]),
         ch_metadata_json,
         QC_GATE.out.reference_info,
         ch_versions.collect().ifEmpty([]),
@@ -187,14 +226,14 @@ workflow {
         ch_build_script
     )
 
-    // 7. Optional manifest-driven pDST validation when --pdst_file is provided
+    // 8. Optional manifest-driven pDST validation when --pdst_file is provided
     if (params.pdst_file) {
         ch_pdst = Channel.value(file(params.pdst_file, checkIfExists: true))
         ch_val_script = Channel.value(file("${projectDir}/scripts/validate_predictions.py", checkIfExists: true))
         VALIDATE_PDST(BUILD_MANIFESTS.out.batch_manifest, ch_pdst, ch_val_script)
     }
 
-    // 8. Shared MultiQC aggregation (from pinned nf-variant-calling)
+    // 9. Shared MultiQC aggregation (from pinned nf-variant-calling)
     ch_multiqc_files = Channel.empty()
         .mix(PREPROCESS_QC.out.fastqc_zip.map { _sample_id, zips -> zips })
         .mix(PREPROCESS_QC.out.fastp_json)

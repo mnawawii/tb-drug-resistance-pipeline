@@ -225,3 +225,113 @@ PYEOF
     """
 }
 
+process GENERATE_HETERORESISTANCE_TEST_READS {
+    tag "${sample_id}"
+    label 'process_low'
+    container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659aa9bc30c161445ef70f6afef2a7e75c4fc678ef793dd46195dec2c38f'
+
+    input:
+    val sample_id
+
+    output:
+    tuple val(sample_id), path("${sample_id}_R{1,2}.fastq.gz"), emit: reads
+
+    script:
+    """
+    set -euo pipefail
+
+    python3 - <<'PYEOF'
+import gzip
+from pathlib import Path
+import random
+
+rng = random.Random(2028)
+db_dir = Path("/usr/local/share/tbprofiler/${params.tbprofiler_db}")
+fasta_path = db_dir / "genome.fasta"
+genes_bed = db_dir / "genes.bed"
+
+chunks = []
+with fasta_path.open() as fh:
+    for line in fh:
+        if not line.startswith(">"):
+            chunks.append(line.strip().upper())
+wt_seq = "".join(chunks)
+
+# Plant sub-threshold embB p.Gln497Arg (H37Rv 1-based pos 4248003, A -> G) at 5% minor AF
+mut_list = list(wt_seq)
+assert mut_list[4248003 - 1] == "A", f"Unexpected base at 4248003: {mut_list[4248003 - 1]}"
+mut_list[4248003 - 1] = "G"
+mut_seq = "".join(mut_list)
+
+intervals = []
+with genes_bed.open() as fh:
+    for line in fh:
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.strip().split("\\t")
+        s = max(0, int(parts[1]) - 500)
+        e = min(len(wt_seq), int(parts[2]) + 500)
+        intervals.append((s, e))
+
+intervals.sort()
+merged = []
+for s, e in intervals:
+    if merged and s <= merged[-1][1]:
+        merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+    else:
+        merged.append((s, e))
+
+comp = str.maketrans("ACGTNacgtn", "TGCANtgcan")
+def rc(seq: str) -> str:
+    return seq.translate(comp)[::-1]
+
+read_len = 150
+insert_len = 350
+qual = "I" * read_len
+pos0 = 4248003 - 1
+
+r1_path = Path("${sample_id}_R1.fastq.gz")
+r2_path = Path("${sample_id}_R2.fastq.gz")
+
+pair_id = 0
+with (
+    gzip.GzipFile(filename=str(r1_path), mode="wb", mtime=0) as gz1,
+    gzip.GzipFile(filename=str(r2_path), mode="wb", mtime=0) as gz2,
+):
+    # Background 35x WT reads across all resistance genes (skip direct overlap of pos0 so we control exact AF at pos0)
+    for s, e in merged:
+        region_len = e - s
+        if region_len < insert_len:
+            continue
+        n_pairs = max(20, round((region_len * 35) / (2 * read_len)))
+        for _ in range(n_pairs):
+            start = rng.randint(s, e - insert_len)
+            # Exclude fragments whose R1 or R2 covers pos0; we add deterministic 120x spike-in over pos0 below
+            if (start <= pos0 < start + read_len) or (start + insert_len - read_len <= pos0 < start + insert_len):
+                continue
+            pair_id += 1
+            frag = wt_seq[start : start + insert_len]
+            gz1.write(f"@${sample_id}:{pair_id}/1\\n{frag[:read_len]}\\n+\\n{qual}\\n".encode("ascii"))
+            gz2.write(f"@${sample_id}:{pair_id}/2\\n{rc(frag[-read_len:])}\\n+\\n{qual}\\n".encode("ascii"))
+
+    # Exact deterministic 120x coverage over embB pos 4248003: 114 WT + 6 MUT (= 5.0% AF, 3 forward + 3 reverse)
+    for idx in range(120):
+        is_mut = idx < 6
+        src = mut_seq if is_mut else wt_seq
+        pair_id += 1
+        frag_len = 280 + (idx // 80) * 23 + (idx % 23) * 3
+        offset = 25 + ((idx * 11) % 95)
+        if idx % 2 == 0:
+            # R1 (forward strand) covers pos0
+            start = pos0 - offset
+        else:
+            # R2 (reverse strand) covers pos0
+            start = pos0 - (frag_len - read_len) - offset
+        frag = src[start : start + frag_len]
+        gz1.write(f"@${sample_id}:{pair_id}/1\\n{frag[:read_len]}\\n+\\n{qual}\\n".encode("ascii"))
+        gz2.write(f"@${sample_id}:{pair_id}/2\\n{rc(frag[-read_len:])}\\n+\\n{qual}\\n".encode("ascii"))
+PYEOF
+    """
+}
+
+
