@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>TB Genomics Batch Report — SYNTHETIC-TNGS-01</title>
+  <style>:root {
+  --bg: #ffffff;
+  --surface: #f8fafc;
+  --border: #cbd5e1;
+  --text: #0f172a;
+  --muted: #475569;
+  --link: #1d4ed8;
+  --pass-fg: #14532d;
+  --pass-bg: #dcfce7;
+  --pass-bd: #15803d;
+  --warn-fg: #78350f;
+  --warn-bg: #fef3c7;
+  --warn-bd: #b45309;
+  --fail-fg: #7f1d1d;
+  --fail-bg: #fee2e2;
+  --fail-bd: #b91c1c;
+  --info-fg: #1e3a8a;
+  --info-bg: #dbeafe;
+  --info-bd: #1d4ed8;
+  --neutral-fg: #1e293b;
+  --neutral-bg: #e2e8f0;
+  --neutral-bd: #64748b;
+  --disclaimer-fg: #7f1d1d;
+  --disclaimer-bg: #fef2f2;
+  --disclaimer-bd: #b91c1c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 24px 16px 40px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+}
+.container {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--info-bg);
+  color: var(--info-fg);
+  padding: 8px 12px;
+  border: 2px solid var(--info-bd);
+  font-weight: 700;
+}
+.skip-link:focus {
+  left: 16px;
+  top: 12px;
+  z-index: 1000;
+}
+a { color: var(--link); text-decoration: underline; }
+.disclaimer-banner {
+  background: var(--disclaimer-bg);
+  color: var(--disclaimer-fg);
+  border: 2px solid var(--disclaimer-bd);
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+}
+.disclaimer-title {
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  margin: 0 0 4px 0;
+}
+.disclaimer-body {
+  margin: 0;
+  font-size: 12.5px;
+}
+header.report-header {
+  border-bottom: 2px solid var(--text);
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+}
+h1 {
+  font-size: 22px;
+  line-height: 1.25;
+  margin: 0 0 6px 0;
+  color: var(--text);
+}
+.header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+h2 {
+  font-size: 16px;
+  line-height: 1.3;
+  margin: 24px 0 10px 0;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+h3 {
+  font-size: 14px;
+  line-height: 1.3;
+  margin: 14px 0 8px 0;
+  color: var(--text);
+}
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+.kpi-label {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-weight: 700;
+  margin: 0 0 4px 0;
+}
+.kpi-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text);
+  margin: 0;
+}
+.kpi-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 2px 0 0 0;
+}
+dl.kv-list {
+  display: grid;
+  grid-template-columns: minmax(135px, auto) 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+dl.kv-list dt {
+  font-weight: 700;
+  color: var(--muted);
+}
+dl.kv-list dd {
+  margin: 0;
+  color: var(--text);
+  word-break: break-word;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+}
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.badge-pass { color: var(--pass-fg); background: var(--pass-bg); border-color: var(--pass-bd); }
+.badge-warn { color: var(--warn-fg); background: var(--warn-bg); border-color: var(--warn-bd); }
+.badge-fail { color: var(--fail-fg); background: var(--fail-bg); border-color: var(--fail-bd); }
+.badge-info { color: var(--info-fg); background: var(--info-bg); border-color: var(--info-bd); }
+.badge-neutral { color: var(--neutral-fg); background: var(--neutral-bg); border-color: var(--neutral-bd); }
+.callout {
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 10px 0 14px 0;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.callout-warn {
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border-color: var(--warn-bd);
+}
+.callout-fail {
+  color: var(--fail-fg);
+  background: var(--fail-bg);
+  border-color: var(--fail-bd);
+}
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: var(--bg);
+}
+caption {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: 7px 9px;
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 12px;
+}
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.chart-box {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  background: var(--bg);
+  margin-bottom: 14px;
+  overflow-x: auto;
+}
+footer.report-footer {
+  margin-top: 28px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body {
+    padding: 0;
+    font-size: 11px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .skip-link, .no-print { display: none !important; }
+  .card, section, tr, .disclaimer-banner, .callout, .chart-box {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  h2 { break-after: avoid; page-break-after: avoid; }
+  a { color: var(--text); text-decoration: none; }
+}</style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="container">
+    <div class="disclaimer-banner" role="note" aria-label="Research use only disclaimer">
+      <p class="disclaimer-title">&#9888; RESEARCH USE ONLY — NOT A VALIDATED CLINICAL DIAGNOSTIC TOOL</p>
+      <p class="disclaimer-body">This report is generated from public or synthetic sequencing data for research, method evaluation, and laboratory bioinformatics workflow demonstration only. It must NOT be used to diagnose disease, select patient therapy, or infer epidemiological transmission without independent clinical validation and contact tracing.</p>
+    </div>
+
+    <header class="report-header">
+      <h1><em>Mycobacterium tuberculosis</em> Batch Summary Report: <span class="mono">SYNTHETIC-TNGS-01</span></h1>
+      <div class="header-meta">
+        <span>Pipeline: <strong class="mono">tb-tngs-synthetic-adapter v1.7.0</strong></span>
+        <span>Assay: <strong class="mono">tngs_amplicon</strong> (illumina)</span>
+        <span>Catalogue: <strong class="mono">who_v2</strong> (<span class="mono">who-catalogue-v2-2023</span>)</span>
+        <span>Generated (UTC): <span class="mono">2026-12-27T12:00:00Z</span></span>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section aria-labelledby="sec-kpis">
+        <h2 id="sec-kpis">1. Batch Overview &amp; Provenance</h2>
+        <div class="kpi-grid">
+          <div class="card">
+            <p class="kpi-label">Total Samples</p>
+            <p class="kpi-value">4</p>
+            <p class="kpi-sub">3 evaluated (75.0% pass/warn)</p>
+          </div>
+          <div class="card">
+            <p class="kpi-label">QC Gate Outcomes</p>
+            <p class="kpi-value">2 / 1 / 1</p>
+            <p class="kpi-sub">PASS / WARN / FAIL</p>
+          </div>
+          <div class="card">
+            <p class="kpi-label">Heteroresistance Flagged</p>
+            <p class="kpi-value">1</p>
+            <p class="kpi-sub">Exploratory flags only</p>
+          </div>
+          <div class="card">
+            <p class="kpi-label">Core-SNP Clusters</p>
+            <p class="kpi-value">NA</p>
+            <p class="kpi-sub">Method demonstration only</p>
+          </div>
+        </div>
+        <div class="card">
+          <dl class="kv-list">
+            <dt>Reference Genome</dt><dd>Mycobacterium tuberculosis H37Rv (<span class="mono">NC_000962.3</span>, 4,411,532 bp)</dd>
+            <dt>Catalogue</dt><dd>WHO MTB Mutation Catalogue <span class="mono">who_v2</span> (commit <span class="mono">who-catalogue-v2-2023</span>)</dd>
+            <dt>Tool Versions</dt><dd class="mono">manifest_schema 1.0.0, tngs_workflow_concept amplicon_panel_synthetic</dd>
+            <dt>Batch Artifacts</dt><dd class="mono">MultiQC=null, Tree=null, SNP Matrix=null</dd>
+          </dl>
+        </div>
+      </section>
+
+      <section aria-labelledby="sec-qc-table">
+        <h2 id="sec-qc-table">2. Sample QC, Lineage, Resistance &amp; Cluster Summary</h2>
+        <div class="table-wrap">
+          <table>
+            <caption>Per-sample summary table across batch SYNTHETIC-TNGS-01</caption>
+            <thead>
+              <tr>
+                <th scope="col">Sample ID</th>
+                <th scope="col">QC</th>
+                <th scope="col">QC Reasons</th>
+                <th scope="col" class="num">Mean Depth</th>
+                <th scope="col" class="num">Cov &ge;10&times;</th>
+                <th scope="col" class="num">% Mapped</th>
+                <th scope="col" class="num">Contam %</th>
+                <th scope="col">Sub-Lineage</th>
+                <th scope="col">DR Profile</th>
+                <th scope="col">Cluster / NN</th>
+                <th scope="col" class="num">Het Flags</th>
+              </tr>
+            </thead>
+            <tbody><tr><td class="mono"><a href="samples/SYNTH-TNGS-01.report.html"><strong>SYNTH-TNGS-01</strong></a></td><td><span class="badge badge-pass">&#10003; PASS</span></td><td class="mono">NONE</td><td class="num">1180.4&times;</td><td class="num">99.6%</td><td class="num">98.4%</td><td class="num">0.4%</td><td class="mono">lineage2.2.1</td><td><span class="badge badge-fail">&#9679; MDR-TB</span></td><td class="mono">—</td><td class="num">0</td></tr><tr><td class="mono"><a href="samples/SYNTH-TNGS-02.report.html"><strong>SYNTH-TNGS-02</strong></a></td><td><span class="badge badge-pass">&#10003; PASS</span></td><td class="mono">NONE</td><td class="num">1310.2&times;</td><td class="num">100.0%</td><td class="num">99.1%</td><td class="num">0.2%</td><td class="mono">lineage4.3.3</td><td><span class="badge badge-pass">&#9675; Susceptible</span></td><td class="mono">—</td><td class="num">2</td></tr><tr><td class="mono"><a href="samples/SYNTH-TNGS-03.report.html"><strong>SYNTH-TNGS-03</strong></a></td><td><span class="badge badge-warn">&#9888; WARN</span></td><td class="mono">LOW_Q30_RATE</td><td class="num">640.5&times;</td><td class="num">98.2%</td><td class="num">96.3%</td><td class="num">1.1%</td><td class="mono">lineage1.2.1</td><td><span class="badge badge-fail">&#9679; RR-TB</span></td><td class="mono">—</td><td class="num">0</td></tr><tr><td class="mono"><a href="samples/SYNTH-TNGS-04.report.html"><strong>SYNTH-TNGS-04</strong></a></td><td><span class="badge badge-fail">&#10005; FAIL</span></td><td class="mono">LOW_MEAN_DEPTH; LOW_GENOME_COV_10X</td><td class="num">11.2&times;</td><td class="num">54.0%</td><td class="num">82.5%</td><td class="num">NA</td><td class="mono">—</td><td><span class="badge badge-neutral">&#8212; Not Evaluated</span></td><td class="mono">—</td><td class="num">0</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="sec-res-prev">
+        <h2 id="sec-res-prev">3. Genotypic Resistance Prevalence by Drug</h2>
+        <div class="chart-box"><svg xmlns="http://www.w3.org/2000/svg" width="630" height="358" viewBox="0 0 630 358" role="img" aria-label="Genotypic resistance prevalence by drug">
+<style>text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; fill: #0f172a; }.lbl { font-weight: 700; }.val { fill: #334155; font-variant-numeric: tabular-nums; }</style>
+<text x="127" y="26" text-anchor="end" class="lbl">RIF (Rifampicin)</text>
+<rect x="135" y="14" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<rect x="135" y="14" width="226.7" height="16" rx="3" fill="#b91c1c"/>
+<text x="483" y="26" class="val">2/3 R (66.7%)</text>
+<text x="127" y="52" text-anchor="end" class="lbl">INH (Isoniazid)</text>
+<rect x="135" y="40" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<rect x="135" y="40" width="113.3" height="16" rx="3" fill="#b91c1c"/>
+<text x="483" y="52" class="val">1/3 R (33.3%)</text>
+<text x="127" y="78" text-anchor="end" class="lbl">EMB (Ethambutol)</text>
+<rect x="135" y="66" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<text x="483" y="78" class="val">0/3 R (0.0%)</text>
+<text x="127" y="104" text-anchor="end" class="lbl">PZA (Pyrazinami)</text>
+<rect x="135" y="92" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<text x="483" y="104" class="val">0/3 R (0.0%)</text>
+<text x="127" y="130" text-anchor="end" class="lbl">LEV (Levofloxac)</text>
+<rect x="135" y="118" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<text x="483" y="130" class="val">0/3 R (0.0%)</text>
+<text x="127" y="156" text-anchor="end" class="lbl">MXF (Moxifloxac)</text>
+<rect x="135" y="144" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<text x="483" y="156" class="val">0/3 R (0.0%)</text>
+<text x="127" y="182" text-anchor="end" class="lbl">BDQ (Bedaquilin)</text>
+<rect x="135" y="170" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<text x="483" y="182" class="val">0/3 R (0.0%)</text>
+<text x="127" y="208" text-anchor="end" class="lbl">LZD (Linezolid)</text>
+<rect x="135" y="196" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<text x="483" y="208" class="val">0/3 R (0.0%)</text>
+<text x="127" y="234" text-anchor="end" class="lbl">CFZ (Clofazimin)</text>
+<rect x="135" y="222" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<text x="483" y="234" class="val">0/3 R (0.0%)</text>
+<text x="127" y="260" text-anchor="end" class="lbl">DLM (Delamanid)</text>
+<rect x="135" y="248" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<text x="483" y="260" class="val">0/3 R (0.0%)</text>
+<text x="127" y="286" text-anchor="end" class="lbl">AMI (Amikacin)</text>
+<rect x="135" y="274" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<text x="483" y="286" class="val">0/3 R (0.0%)</text>
+<text x="127" y="312" text-anchor="end" class="lbl">STM (Streptomyc)</text>
+<rect x="135" y="300" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<text x="483" y="312" class="val">0/3 R (0.0%)</text>
+<text x="127" y="338" text-anchor="end" class="lbl">ETH (Ethionamid)</text>
+<rect x="135" y="326" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<text x="483" y="338" class="val">0/3 R (0.0%)</text>
+</svg></div>
+        <div class="table-wrap">
+          <table>
+            <caption>Per-drug genotypic resistance counts (R / U / S) across evaluated samples</caption>
+            <thead>
+              <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Antibiotic</th>
+                <th scope="col" class="num">R</th>
+                <th scope="col" class="num">U</th>
+                <th scope="col" class="num">S</th>
+                <th scope="col" class="num">Evaluated</th>
+                <th scope="col" class="num">% Resistant</th>
+              </tr>
+            </thead>
+            <tbody><tr><td class="mono"><strong>RIF</strong></td><td>Rifampicin</td><td class="num">2</td><td class="num">0</td><td class="num">1</td><td class="num">3</td><td class="num"><strong>66.7%</strong></td></tr><tr><td class="mono"><strong>INH</strong></td><td>Isoniazid</td><td class="num">1</td><td class="num">0</td><td class="num">2</td><td class="num">3</td><td class="num"><strong>33.3%</strong></td></tr><tr><td class="mono"><strong>EMB</strong></td><td>Ethambutol</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">3</td><td class="num"><strong>0.0%</strong></td></tr><tr><td class="mono"><strong>PZA</strong></td><td>Pyrazinamide</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">3</td><td class="num"><strong>0.0%</strong></td></tr><tr><td class="mono"><strong>LEV</strong></td><td>Levofloxacin</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">3</td><td class="num"><strong>0.0%</strong></td></tr><tr><td class="mono"><strong>MXF</strong></td><td>Moxifloxacin</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">3</td><td class="num"><strong>0.0%</strong></td></tr><tr><td class="mono"><strong>BDQ</strong></td><td>Bedaquiline</td><td class="num">0</td><td class="num">1</td><td class="num">2</td><td class="num">3</td><td class="num"><strong>0.0%</strong></td></tr><tr><td class="mono"><strong>LZD</strong></td><td>Linezolid</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">3</td><td class="num"><strong>0.0%</strong></td></tr><tr><td class="mono"><strong>CFZ</strong></td><td>Clofazimine</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">3</td><td class="num"><strong>0.0%</strong></td></tr><tr><td class="mono"><strong>DLM</strong></td><td>Delamanid</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">3</td><td class="num"><strong>0.0%</strong></td></tr><tr><td class="mono"><strong>AMI</strong></td><td>Amikacin</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">3</td><td class="num"><strong>0.0%</strong></td></tr><tr><td class="mono"><strong>STM</strong></td><td>Streptomycin</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">3</td><td class="num"><strong>0.0%</strong></td></tr><tr><td class="mono"><strong>ETH</strong></td><td>Ethionamide</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">3</td><td class="num"><strong>0.0%</strong></td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="sec-lineage-dist">
+        <h2 id="sec-lineage-dist">4. Lineage Distribution</h2>
+        <div class="chart-box"><svg xmlns="http://www.w3.org/2000/svg" width="630" height="98" viewBox="0 0 630 98" role="img" aria-label="MTBC main lineage distribution across evaluated samples">
+<style>text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; fill: #0f172a; }.lbl { font-weight: 700; }.val { fill: #334155; font-variant-numeric: tabular-nums; }</style>
+<text x="127" y="26" text-anchor="end" class="lbl">lineage1</text>
+<rect x="135" y="14" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<rect x="135" y="14" width="113.3" height="16" rx="3" fill="#0f766e"/>
+<text x="483" y="26" class="val">1/3 (33.3%)</text>
+<text x="127" y="52" text-anchor="end" class="lbl">lineage2</text>
+<rect x="135" y="40" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<rect x="135" y="40" width="113.3" height="16" rx="3" fill="#0f766e"/>
+<text x="483" y="52" class="val">1/3 (33.3%)</text>
+<text x="127" y="78" text-anchor="end" class="lbl">lineage4</text>
+<rect x="135" y="66" width="340" height="16" rx="3" fill="#e2e8f0"/>
+<rect x="135" y="66" width="113.3" height="16" rx="3" fill="#0f766e"/>
+<text x="483" y="78" class="val">1/3 (33.3%)</text>
+</svg></div>
+        <div class="table-wrap">
+          <table>
+            <caption>Main MTBC lineage counts across evaluated samples</caption>
+            <thead>
+              <tr>
+                <th scope="col">Main Lineage</th>
+                <th scope="col" class="num">Count</th>
+                <th scope="col" class="num">% Evaluated</th>
+              </tr>
+            </thead>
+            <tbody><tr><td class="mono">lineage1</td><td class="num">1</td><td class="num">33.3%</td></tr><tr><td class="mono">lineage2</td><td class="num">1</td><td class="num">33.3%</td></tr><tr><td class="mono">lineage4</td><td class="num">1</td><td class="num">33.3%</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="sec-flagged">
+        <h2 id="sec-flagged">5. Flagged &amp; Failed Samples for Review</h2>
+        <div class="table-wrap"><table><caption>Samples requiring review (QC FAIL, QC WARN, or exploratory heteroresistance flags)</caption><thead><tr><th scope="col">Sample ID</th><th scope="col">QC Status</th><th scope="col">QC Reasons</th><th scope="col">Exploratory Heteroresistance Flags (Do Not Alter Primary Calls)</th></tr></thead><tbody><tr><td class="mono"><a href="samples/SYNTH-TNGS-02.report.html"><strong>SYNTH-TNGS-02</strong></a></td><td><span class="badge badge-pass">&#10003; PASS</span></td><td class="mono">NONE</td><td>LEV: gyrA p.Asp94Gly (4.8%, 1240x, amplicon_minority_call); MXF: gyrA p.Asp94Gly (4.8%, 1240x, amplicon_minority_call)</td></tr><tr><td class="mono"><a href="samples/SYNTH-TNGS-03.report.html"><strong>SYNTH-TNGS-03</strong></a></td><td><span class="badge badge-warn">&#9888; WARN</span></td><td class="mono">LOW_Q30_RATE</td><td>None</td></tr><tr><td class="mono"><a href="samples/SYNTH-TNGS-04.report.html"><strong>SYNTH-TNGS-04</strong></a></td><td><span class="badge badge-fail">&#10005; FAIL</span></td><td class="mono">LOW_MEAN_DEPTH; LOW_GENOME_COV_10X</td><td>None</td></tr></tbody></table></div>
+      </section>
+    </main>
+
+    <footer class="report-footer">
+      Generated strictly from Batch Results Manifest v1.0.0 (<span class="mono">batch_SYNTHETIC-TNGS-01.manifest.v1.json</span>).
+      Research use only — not an outbreak investigation or validated clinical diagnostic tool.
+    </footer>
+  </div>
+</body>
+</html>

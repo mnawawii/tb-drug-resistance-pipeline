@@ -1,0 +1,186 @@
+---
+title: "Mycobacterium tuberculosis tNGS / WGS Manifest Report (R Markdown Template)"
+output:
+  html_document:
+    self_contained: true
+    theme: null
+    highlight: null
+    toc: false
+params:
+  batch_manifest: "../../examples/tngs/batch_SYNTHETIC-TNGS-01.manifest.v1.json"
+  vocabulary_json: "../../docs/contracts/drug_variant_vocabulary.v1.json"
+  sample_id: null
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+library(jsonlite)
+library(knitr)
+
+manifest <- fromJSON(params$batch_manifest, simplifyVector = FALSE)
+vocab    <- fromJSON(params$vocabulary_json, simplifyVector = FALSE)
+
+vocab_codes <- vapply(vocab$drugs, function(d) d$code, character(1))
+vocab_names <- setNames(
+  vapply(vocab$drugs, function(d) d$name, character(1)),
+  vocab_codes
+)
+
+# Select either one sample (when params$sample_id is set) or all samples in the batch
+samples <- manifest$samples
+if (!is.null(params$sample_id) && nzchar(params$sample_id)) {
+  samples <- Filter(function(s) identical(s$sample_id, params$sample_id), samples)
+  if (length(samples) == 0) {
+    stop(sprintf("Sample ID '%s' not found in %s", params$sample_id, params$batch_manifest))
+  }
+}
+
+badge_qc <- function(st) {
+  st <- toupper(if (is.null(st)) "UNKNOWN" else st)
+  if (st == "PASS") return('<span class="badge badge-pass">&#10003; PASS</span>')
+  if (st == "WARN") return('<span class="badge badge-warn">&#9888; WARN</span>')
+  if (st == "FAIL") return('<span class="badge badge-fail">&#10005; FAIL</span>')
+  sprintf('<span class="badge badge-neutral">%s</span>', st)
+}
+
+badge_call <- function(cval) {
+  cval <- toupper(if (is.null(cval)) "NA" else cval)
+  if (cval == "R") return('<span class="badge badge-fail">&#9679; R (Resistant)</span>')
+  if (cval == "U") return('<span class="badge badge-warn">&#9670; U (Uncertain)</span>')
+  if (cval == "S") return('<span class="badge badge-pass">&#9675; S (Susceptible)</span>')
+  sprintf('<span class="badge badge-neutral">%s</span>', cval)
+}
+```
+
+<style>
+:root {
+  --bg: #ffffff; --surface: #f8fafc; --border: #cbd5e1;
+  --text: #0f172a; --muted: #475569;
+  --pass-fg: #14532d; --pass-bg: #dcfce7; --pass-bd: #15803d;
+  --warn-fg: #78350f; --warn-bg: #fef3c7; --warn-bd: #b45309;
+  --fail-fg: #7f1d1d; --fail-bg: #fee2e2; --fail-bd: #b91c1c;
+  --info-fg: #1e3a8a; --info-bg: #dbeafe; --info-bd: #1d4ed8;
+  --neutral-fg: #1e293b; --neutral-bg: #e2e8f0; --neutral-bd: #64748b;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--text); background: var(--bg);
+  max-width: 1060px; margin: 0 auto; padding: 20px 16px 36px; font-size: 14px; line-height: 1.5;
+}
+.disclaimer-banner {
+  background: #fef2f2; color: #7f1d1d; border: 2px solid #b91c1c;
+  border-radius: 6px; padding: 12px 16px; margin-bottom: 18px;
+}
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 12px; font-weight: 700; border: 1px solid transparent;
+}
+.badge-pass { color: var(--pass-fg); background: var(--pass-bg); border-color: var(--pass-bd); }
+.badge-warn { color: var(--warn-fg); background: var(--warn-bg); border-color: var(--warn-bd); }
+.badge-fail { color: var(--fail-fg); background: var(--fail-bg); border-color: var(--fail-bd); }
+.badge-info { color: var(--info-fg); background: var(--info-bg); border-color: var(--info-bd); }
+.badge-neutral { color: var(--neutral-fg); background: var(--neutral-bg); border-color: var(--neutral-bd); }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 13px; }
+th, td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; }
+th { background: var(--surface); font-weight: 700; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  table, tr, .disclaimer-banner { break-inside: avoid; page-break-inside: avoid; }
+}
+</style>
+
+<div class="disclaimer-banner" role="note">
+  <strong>&#9888; RESEARCH USE ONLY — NOT A VALIDATED CLINICAL DIAGNOSTIC TOOL</strong><br/>
+  This public R Markdown template demonstrates unified reporting directly from Results Manifest v1 using strictly synthetic data. Private clinical/RC3ID laboratory datasets and proprietary Deeplex outputs are excluded from this repository.
+</div>
+
+# Batch `r manifest$batch_id` — Unified Manifest Report (`r manifest$catalogue$version`)
+
+- **Pipeline:** `` `r manifest$pipeline_name` v`r manifest$pipeline_version` ``
+- **Reference:** `r manifest$reference$name` (`r manifest$reference$accession`, `r format(manifest$reference$length_bp, big.mark = ",")` bp)
+- **Catalogue:** `r manifest$catalogue$name` `` `r manifest$catalogue$version` `` (commit `` `r manifest$catalogue$commit` ``)
+- **Generated (UTC):** `` `r manifest$generated_at_utc` ``
+- **QC Summary:** `r manifest$summary$qc_pass` PASS / `r manifest$summary$qc_warn` WARN / `r manifest$summary$qc_fail` FAIL (Total: `r manifest$summary$total_samples`)
+
+## 1. Batch QC & Sample Summary
+
+```{r qc_table, results='asis'}
+qc_df <- do.call(rbind, lapply(samples, function(s) {
+  qm <- s$qc$metrics
+  reasons <- if (length(s$qc$reasons) > 0) paste(unlist(s$qc$reasons), collapse = "; ") else "NONE"
+  lin_sub <- if (!is.null(s$lineage) && !is.null(s$lineage$sub_lineage)) s$lineage$sub_lineage else "—"
+  data.frame(
+    Sample = sprintf('<span class="mono">%s</span>', s$sample_id),
+    Assay = s$assay,
+    QC = badge_qc(s$qc$status),
+    Reasons = reasons,
+    MeanDepth = ifelse(is.null(qm$mean_depth), "NA", sprintf("%.1fx", qm$mean_depth)),
+    Breadth10x = ifelse(is.null(qm$breadth_10x_pct), "NA", sprintf("%.1f%%", qm$breadth_10x_pct)),
+    Lineage = lin_sub,
+    DR_Type = ifelse(is.null(s$dr_type), "Not_Evaluated", s$dr_type),
+    HetFlags = length(s$heteroresistance_flags),
+    stringsAsFactors = FALSE
+  )
+}))
+kable(qc_df, escape = FALSE)
+```
+
+## 2. Per-Sample Resistance & Exploratory Heteroresistance Details
+
+```{r sample_details, results='asis'}
+for (s in samples) {
+  cat(sprintf("\n### Sample `%s` (%s · %s)\n\n", s$sample_id, s$assay, s$dr_type))
+  if (identical(s$qc$status, "FAIL")) {
+    cat("**QC FAIL:** Downstream resistance interpretation gated off. Reasons: ",
+        paste(unlist(s$qc$reasons), collapse = ", "), ".\n\n", sep = "")
+    next
+  }
+
+  # Order resistance entries by shared vocabulary
+  res_list <- s$resistance
+  ord <- order(match(vapply(res_list, function(r) r$drug_code, character(1)), vocab_codes, nomatch = 999))
+  res_list <- res_list[ord]
+
+  res_df <- do.call(rbind, lapply(res_list, function(r) {
+    svs <- r$supporting_variants
+    if (length(svs) > 0) {
+      vtxt <- paste(vapply(svs, function(v) {
+        sprintf("%s %s (AF=%.1f%%, %dx)", v$gene, v$hgvs, v$allele_frequency * 100, v$depth)
+      }, character(1)), collapse = "; ")
+      gtxt <- paste(vapply(svs, function(v) v$who_confidence_grade, character(1)), collapse = "; ")
+    } else {
+      vtxt <- "Wild-type"
+      gtxt <- "—"
+    }
+    data.frame(
+      Code = r$drug_code,
+      Drug = tools::toTitleCase(r$drug_name),
+      Call = badge_call(r$call),
+      Variants = vtxt,
+      WHO_Grade = gtxt,
+      stringsAsFactors = FALSE
+    )
+  }))
+  print(kable(res_df, escape = FALSE))
+  cat("\n")
+
+  if (length(s$heteroresistance_flags) > 0) {
+    cat("**Exploratory Heteroresistance Flags (do not alter primary S/R/U calls):**\n\n")
+    het_df <- do.call(rbind, lapply(s$heteroresistance_flags, function(h) {
+      data.frame(
+        Drug = h$drug_code,
+        Variant = sprintf("%s %s", h$gene, h$hgvs),
+        AF = sprintf("%.2f%%", h$allele_frequency * 100),
+        Depth = sprintf("%dx", h$depth),
+        WHO_Grade = h$who_confidence_grade,
+        Source = h$source,
+        stringsAsFactors = FALSE
+      )
+    }))
+    print(kable(het_df, escape = FALSE))
+    cat("\n")
+  }
+}
+```
