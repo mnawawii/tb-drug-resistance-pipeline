@@ -37,9 +37,13 @@ flowchart LR
     QCG -->|"FAIL bypasses interpretation"| MAN["BUILD_MANIFESTS<br/>(Per-sample & batch Results Manifest v1<br/>+ in-pipeline schema validation)"]
     TBP -->|"VCF + JSON"| INT["INTERPRET_RESISTANCE<br/>(Independent WHO v3 VCF re-annotation<br/>+ side-by-side TB-Profiler comparison)"]
     TBP -->|"BAM + JSON"| HET["DETECT_HETERORESISTANCE<br/>(FreeBayes pooled-continuous 3%–25% AF<br/>exploratory flags; S/R calls unchanged)"]
+    TBP -->|"Retained BAMs"| PHY["PHYLOGENY_CLUSTERING<br/>(Masked core-SNP + IQ-TREE 3.1.4<br/>+ 5/12-SNP single-linkage clusters)"]
     TBP --> COL["TBPROFILER_COLLATE<br/>(Cohort matrix)"]
     TBP --> MAN
     HET --> MAN
+    PHY --> MAN
+    PHY --> PLT["PLOT_PHYLOGENY<br/>(Annotated tree & SNP heatmap SVGs)"]
+    MAN --> PLT
     FQC --> MQC
     FP --> MQC
     QCG --> MQC
@@ -62,6 +66,7 @@ Canonical v1 contracts (Samplesheet v1, Per-Sample & Batch Results Manifest v1, 
 | Kraken2 | `2.17.2` | `quay.io/biocontainers/kraken2:2.17.2--pl5321h3be2455_0@sha256:db5d772d...` |
 | TB-Profiler | `7.0.1` | `quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659a...` |
 | TB-Profiler Resistance DB | `who_v3` (commit `618cf0ff`, `2026-03-11`) | Bundled inside `tb-profiler:7.0.1--pyhdfd78af_0`, programmatically asserted at runtime |
+| IQ-TREE | `3.1.4` | `quay.io/biocontainers/iqtree:3.1.4--h8471819_0@sha256:6e5792be...` |
 | MultiQC *(shared)* | `1.35` | `quay.io/biocontainers/multiqc:1.35--pyhdfd78af_2@sha256:ceace1ca...` |
 | Shared Modules | `nf-variant-calling v2.0.0` (`5d3b64e3ccb0`) | `modules/nf-variant-calling/MODULES_LOCK.json` |
 
@@ -143,6 +148,17 @@ python3 scripts/analyze_heteroresistance_discordance.py
 ```
 
 See [`docs/heteroresistance_methodology.md`](docs/heteroresistance_methodology.md) and [`docs/baselines/heteroresistance_spikein_benchmark.tsv`](docs/baselines/heteroresistance_spikein_benchmark.tsv) for empirical detection limits (5% AF reliably detected at `≥ 100×` depth, rejected at `50×` and on single-strand artifacts) and honest exploratory framing.
+
+### 5. Masked Core-SNP Phylogeny & Transmission Clusters (Method Demonstration)
+
+When `≥ 2` QC-passing samples are present, `PHYLOGENY_CLUSTERING` masks repetitive H37Rv loci (`who_v3/mask.bed`, `2,300` intervals) and canonical WHO v3 resistance loci (`who_v3/genes.bed`, `--mask_dr_genes true`), builds a pairwise core-SNP distance matrix, assigns deterministic single-linkage clusters at configurable thresholds (default `12` and `5` SNPs), infers an ML tree with digest-pinned **IQ-TREE `3.1.4`** (`-m GTR+G -fconst`), records cluster metadata in Results Manifest v1, and renders static annotated SVGs (`results/phylogeny/figures/`):
+
+```bash
+# Run the self-contained 6-isolate synthetic multi-lineage & 5/12-SNP cluster cohort in Docker
+nextflow run main.nf -profile phylo_test,docker
+```
+
+> **Non-Outbreak Disclaimer:** The 30-isolate CRyPTIC cohort spans 8 global laboratories and is **not an outbreak dataset**; clusters are demonstrations of method and do not prove direct transmission. See [`docs/phylogeny_methodology.md`](docs/phylogeny_methodology.md) and synthetic demo outputs in [`docs/baselines/phylo_demo/`](docs/baselines/phylo_demo/).
 
 ## Public Data Sources (Accessed `2026-12-26`)
 
