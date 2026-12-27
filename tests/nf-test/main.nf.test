@@ -2,11 +2,12 @@ nextflow_pipeline {
     name "Test tb-drug-resistance-pipeline QC Gate, Kraken2, and Results Manifest v1"
     script "main.nf"
 
-    test("Should pass clean synthetic H37Rv rpoB p.Ser450L sample and gate off contaminated FAIL sample while emitting validated manifests") {
+    test("Should pass clean rpoB S450L sample, flag 5% AF embB Q497R heteroresistance without altering S call, and gate off contaminated FAIL sample") {
         when {
             params {
                 synthetic_test              = true
                 synthetic_include_fail      = true
+                synthetic_include_het       = true
                 batch_id                    = 'SYNTHETIC-GATE-01'
                 outdir                      = "${outputDir}"
                 qc_depth_metric             = 'target'
@@ -27,13 +28,14 @@ nextflow_pipeline {
             assert workflow.success
             def slurper = new groovy.json.JsonSlurper()
 
-            // Passing sample completed TB-Profiler + retained indexed BAM/VCF + independent WHO v3 comparison
+            // Passing sample completed TB-Profiler + retained indexed BAM/VCF + independent WHO v3 comparison + heteroresistance screen
             def passTbp      = path("${outputDir}/tbprofiler/synthetic_h37rv_rpoB_S450L.results.json")
             def passBam      = path("${outputDir}/aligned/synthetic_h37rv_rpoB_S450L.bam")
             def passBai      = path("${outputDir}/aligned/synthetic_h37rv_rpoB_S450L.bam.bai")
             def passVcf      = path("${outputDir}/variants/synthetic_h37rv_rpoB_S450L.vcf.gz")
             def passTbi      = path("${outputDir}/variants/synthetic_h37rv_rpoB_S450L.vcf.gz.tbi")
             def passCmp      = path("${outputDir}/interpretation/synthetic_h37rv_rpoB_S450L.interpretation_comparison.json")
+            def passHet      = path("${outputDir}/heteroresistance/synthetic_h37rv_rpoB_S450L.heteroresistance.json")
             def passManifest = path("${outputDir}/manifests/samples/synthetic_h37rv_rpoB_S450L.manifest.v1.json")
             assert passTbp.exists()
             assert passBam.exists()
@@ -41,14 +43,23 @@ nextflow_pipeline {
             assert passVcf.exists()
             assert passTbi.exists()
             assert passCmp.exists()
+            assert passHet.exists()
             assert passManifest.exists()
 
-            // Failing sample MUST NOT run TB-Profiler or independent re-annotation, yet MUST appear in manifests
+            // 5% AF heteroresistance spike-in sample: flagged in heteroresistance_flags while EMB primary call stays 'S'
+            def hetJson      = path("${outputDir}/heteroresistance/synthetic_het_embB_Q497R_5pct.heteroresistance.json")
+            def hetManifest  = path("${outputDir}/manifests/samples/synthetic_het_embB_Q497R_5pct.manifest.v1.json")
+            assert hetJson.exists()
+            assert hetManifest.exists()
+
+            // Failing sample MUST NOT run TB-Profiler, independent re-annotation, or heteroresistance, yet MUST appear in manifests
             def failTbp      = path("${outputDir}/tbprofiler/synthetic_contaminated_fail.results.json")
             def failCmp      = path("${outputDir}/interpretation/synthetic_contaminated_fail.interpretation_comparison.json")
+            def failHet      = path("${outputDir}/heteroresistance/synthetic_contaminated_fail.heteroresistance.json")
             def failManifest = path("${outputDir}/manifests/samples/synthetic_contaminated_fail.manifest.v1.json")
             assert !failTbp.exists()
             assert !failCmp.exists()
+            assert !failHet.exists()
             assert failManifest.exists()
 
             def batchManifest = path("${outputDir}/manifests/batch_SYNTHETIC-GATE-01.manifest.v1.json")
@@ -64,6 +75,7 @@ nextflow_pipeline {
             assert pm.artifacts.bam_index == "results/aligned/synthetic_h37rv_rpoB_S450L.bam.bai"
             assert pm.resistance.find { r -> r.drug_code == "RIF" }.call == "R"
             assert pm.resistance.find { r -> r.drug_code == "RIF" }.supporting_variants.any { v -> v.gene == "rpoB" && v.hgvs == "p.Ser450Leu" }
+            assert pm.heteroresistance_flags == []
 
             def cmp = slurper.parseText(passCmp.text)
             assert cmp.call_discordances == 0
@@ -71,18 +83,31 @@ nextflow_pipeline {
             assert cmp.comparisons.find { c -> c.drug_code == "RIF" }.independent_call == "R"
             assert cmp.comparisons.find { c -> c.drug_code == "RIF" }.independent_variants.contains("p.Ser450Leu")
 
+            def hm = slurper.parseText(hetManifest.text)
+            assert hm.qc.status == "PASS"
+            assert hm.resistance.find { r -> r.drug_code == "EMB" }.call == "S"
+            assert hm.heteroresistance_flags.size() == 1
+            def hflag = hm.heteroresistance_flags[0]
+            assert hflag.drug_code == "EMB"
+            assert hflag.gene == "embB"
+            assert hflag.hgvs == "p.Gln497Arg"
+            assert hflag.source == "low_freq_caller"
+            assert hflag.allele_frequency >= 0.03 && hflag.allele_frequency < 0.10
+
             def fm = slurper.parseText(failManifest.text)
             assert fm.qc.status == "FAIL"
             assert fm.qc.reasons.contains("CONTAMINATION_DETECTED")
             assert fm.qc.metrics.contamination_estimate_pct > 20.0
             assert fm.resistance == []
+            assert fm.heteroresistance_flags == []
             assert fm.lineage == null
             assert fm.dr_type == "Not_Evaluated"
 
             def bm = slurper.parseText(batchManifest.text)
-            assert bm.summary.total_samples == 2
-            assert bm.summary.qc_pass == 1
+            assert bm.summary.total_samples == 3
+            assert bm.summary.qc_pass == 2
             assert bm.summary.qc_fail == 1
+            assert bm.summary.flagged_heteroresistance_samples == 1
         }
     }
 
