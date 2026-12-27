@@ -9,6 +9,8 @@ process BUILD_MANIFESTS {
     path qc_decisions
     path tbprofiler_jsons
     path heteroresistance_jsons
+    path clusters_files
+    path tree_files
     path metadata_json
     path reference_info
     path version_files, stageAs: 'versions/v*.yml'
@@ -36,10 +38,21 @@ process BUILD_MANIFESTS {
     done
     shopt -u nullglob
 
+    CLUSTER_ARGS=""
+    if [ -f "clusters.json" ]; then
+        CLUSTER_ARGS="--clusters-json clusters.json --has-snp-distance-matrix"
+    fi
+    TREE_ARGS=""
+    if [ -f "core_snps.treefile" ]; then
+        TREE_ARGS="--has-phylogeny-tree"
+    fi
+
     python3 ${build_script} \\
         --qc-decisions-dir qc_in \\
         --tbprofiler-dir tbp_in \\
         --heteroresistance-dir het_in \\
+        \${CLUSTER_ARGS} \\
+        \${TREE_ARGS} \\
         --metadata-json ${metadata_json} \\
         --reference-info ${reference_info} \\
         --versions-dir versions \\

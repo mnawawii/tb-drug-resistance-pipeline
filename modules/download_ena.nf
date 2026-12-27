@@ -334,4 +334,163 @@ PYEOF
     """
 }
 
+process GENERATE_PHYLO_COHORT_READS {
+    tag "${sample_id}"
+    label 'process_low'
+    container 'quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659aa9bc30c161445ef70f6afef2a7e75c4fc678ef793dd46195dec2c38f'
+
+    input:
+    val sample_id
+
+    output:
+    tuple val(sample_id), path("${sample_id}_R{1,2}.fastq.gz"), emit: reads
+
+    script:
+    """
+    set -euo pipefail
+
+    python3 - <<'PYEOF'
+import gzip
+from pathlib import Path
+import random
+
+sid = "${sample_id}"
+db_dir = Path("/usr/local/share/tbprofiler/${params.tbprofiler_db}")
+fasta_path = db_dir / "genome.fasta"
+genes_bed = db_dir / "genes.bed"
+barcode_bed = db_dir / "barcode.bed"
+
+chunks = []
+with fasta_path.open() as fh:
+    for line in fh:
+        if not line.startswith(">"):
+            chunks.append(line.strip().upper())
+wt_seq = "".join(chunks)
+genome = list(wt_seq)
+
+# Collect up to 4 Coll barcode SNPs per target clade for genuine TB-Profiler lineage typing
+target_clades = ("lineage2", "lineage2.2", "lineage2.2.1", "lineage4", "lineage4.3", "lineage4.3.3", "lineage4.9")
+clade_snps = {c: [] for c in target_clades}
+with barcode_bed.open() as fh:
+    for line in fh:
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.strip().split("\\t")
+        if len(parts) >= 5 and parts[3] in clade_snps and len(clade_snps[parts[3]]) < 4:
+            clade_snps[parts[3]].append((int(parts[2]), parts[4].upper()))
+
+flip = {"A": "G", "G": "A", "C": "T", "T": "C"}
+def plant_snp(pos_1based, alt=None):
+    cur = genome[pos_1based - 1]
+    genome[pos_1based - 1] = alt if alt else flip.get(cur, "A")
+
+# Shared & private planted SNPs inside unmasked H37Rv window 2,751,998..2,782,366
+clusta_backbone = [2765000 + i * 200 for i in range(20)]
+clusta2_private = [2776000, 2776200, 2776400]               # 3 unmasked SNPs -> <=5 tight cluster
+clusta2_pep_masked = [367500, 367700, 367900, 368100, 368300]  # 5 SNPs inside mask.bed (366149..372764) -> MUST be masked
+clusta3_private = [2777000 + i * 200 for i in range(9)]     # 9 unmasked SNPs -> <=12 cluster, singleton at <=5
+outgrp_backbone = [2753000 + i * 200 for i in range(15)]
+outgrp1_private = [2756500 + i * 200 for i in range(12)]
+outgrp2_private = [2759500 + i * 200 for i in range(18)]
+
+if sid.startswith("SYNTH-CLUSTA"):
+    for cl in ("lineage2", "lineage2.2", "lineage2.2.1"):
+        for pos, alt in clade_snps[cl]:
+            plant_snp(pos, alt)
+    # Revert H37Rv-specific lineage4.9 derived barcode sites so isolate types cleanly as pure lineage2.2.1
+    for pos, _alt in clade_snps["lineage4.9"]:
+        plant_snp(pos)
+    # Plant MDR-TB mutations: rpoB p.Ser450Leu (761155 C>T) & katG p.Ser315Thr (2155168 C>G)
+    plant_snp(761155, "T")
+    plant_snp(2155168, "G")
+    for p in clusta_backbone:
+        plant_snp(p)
+    if sid == "SYNTH-CLUSTA-02":
+        for p in clusta2_private + clusta2_pep_masked:
+            plant_snp(p)
+    elif sid == "SYNTH-CLUSTA-03":
+        for p in clusta3_private:
+            plant_snp(p)
+elif sid.startswith("SYNTH-OUTGRP"):
+    for cl in ("lineage4", "lineage4.3", "lineage4.3.3"):
+        for pos, alt in clade_snps[cl]:
+            plant_snp(pos, alt)
+    for pos, _alt in clade_snps["lineage4.9"]:
+        plant_snp(pos)
+    for p in outgrp_backbone:
+        plant_snp(p)
+    if sid == "SYNTH-OUTGRP-01":
+        for p in outgrp1_private:
+            plant_snp(p)
+    elif sid == "SYNTH-OUTGRP-02":
+        for p in outgrp2_private:
+            plant_snp(p)
+        # Convergent rpoB p.Ser450Leu (761155 C>T) -> tests DR-gene homoplasy masking
+        plant_snp(761155, "T")
+elif sid == "SYNTH-H37RV-WT":
+    pass
+else:
+    raise ValueError(f"Unsupported synthetic phylo sample_id: {sid}")
+
+mut_seq = "".join(genome)
+
+# Build target intervals: genes.bed + 30 kb unmasked core window + 6.6 kb PE/PPE mask window + selected barcode windows
+intervals = [
+    (2751998, 2782366),
+    (366149, 372764),
+]
+with genes_bed.open() as fh:
+    for line in fh:
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.strip().split("\\t")
+        intervals.append((max(0, int(parts[1]) - 400), min(len(mut_seq), int(parts[2]) + 400)))
+for cl_list in clade_snps.values():
+    for pos, _alt in cl_list:
+        intervals.append((max(0, pos - 400), min(len(mut_seq), pos + 400)))
+
+intervals.sort()
+merged = []
+for s, e in intervals:
+    if merged and s <= merged[-1][1]:
+        merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+    else:
+        merged.append((s, e))
+
+comp = str.maketrans("ACGTNacgtn", "TGCANtgcan")
+def rc(seq):
+    return seq.translate(comp)[::-1]
+
+rng = random.Random(202606 + sum(ord(c) for c in sid))
+read_len = 150
+qual = "I" * read_len
+
+pair_id = 0
+with (
+    gzip.GzipFile(filename=f"{sid}_R1.fastq.gz", mode="wb", mtime=0) as gz1,
+    gzip.GzipFile(filename=f"{sid}_R2.fastq.gz", mode="wb", mtime=0) as gz2,
+):
+    for s, e in merged:
+        region_len = e - s
+        if region_len < 360:
+            continue
+        # Deterministic uniform tiling (~30x) with varying fragment lengths so every pair is unique
+        step = 10
+        idx = 0
+        for pos in range(s, e - 350, step):
+            idx += 1
+            pair_id += 1
+            frag_len = 300 + ((idx * 13) % 50)
+            if pos + frag_len > e:
+                frag_len = e - pos
+            if frag_len < read_len:
+                continue
+            frag = mut_seq[pos : pos + frag_len]
+            gz1.write(f"@{sid}:{pair_id}/1\\n{frag[:read_len]}\\n+\\n{qual}\\n".encode("ascii"))
+            gz2.write(f"@{sid}:{pair_id}/2\\n{rc(frag[-read_len:])}\\n+\\n{qual}\\n".encode("ascii"))
+PYEOF
+    """
+}
+
+
 

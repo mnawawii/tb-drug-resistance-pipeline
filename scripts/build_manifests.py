@@ -299,6 +299,9 @@ def build_manifests(
     pipeline_version: str,
     batch_id: str,
     heteroresistance_by_sample: dict[str, list[dict[str, Any]]] | None = None,
+    clusters_data: dict[str, Any] | None = None,
+    has_phylogeny_tree: bool = False,
+    has_snp_distance_matrix: bool = False,
     generated_at_utc: str | None = None,
     panel_codes: tuple[str, ...] = DEFAULT_PANEL_CODES,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -306,6 +309,10 @@ def build_manifests(
     ts = generated_at_utc or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     ref_obj = reference_info["reference"]
     cat_obj = reference_info["catalogue"]
+
+    primary_cl = (clusters_data or {}).get("primary_clustering") or {}
+    cluster_by_sample = primary_cl.get("per_sample") or {}
+    batch_cluster_count = primary_cl.get("cluster_count") if primary_cl else None
 
     sample_manifests: list[dict[str, Any]] = []
     lineage_counter: Counter[str] = Counter()
@@ -334,6 +341,7 @@ def build_manifests(
             dr_type = "Not_Evaluated"
             resistance: list[dict[str, Any]] = []
             het_flags: list[dict[str, Any]] = []
+            cluster_obj = None
             tbp_artifact = None
         else:
             if tb_data is None:
@@ -349,6 +357,7 @@ def build_manifests(
             )
             ext_het_flags = (heteroresistance_by_sample or {}).get(sid, [])
             het_flags = _merge_heteroresistance_flags(ext_het_flags, tbp_het_flags)
+            cluster_obj = cluster_by_sample.get(sid)
             tbp_artifact = f"results/tbprofiler/{sid}.results.json"
 
             if lineage_obj.get("main_lineage"):
@@ -399,7 +408,7 @@ def build_manifests(
             "dr_type": dr_type,
             "resistance": resistance,
             "heteroresistance_flags": het_flags,
-            "cluster": None,
+            "cluster": cluster_obj,
             "artifacts": {
                 "multiqc_report": "results/multiqc/multiqc_report.html",
                 "vcf": f"results/variants/{sid}.vcf.gz" if status != "FAIL" else None,
@@ -438,7 +447,7 @@ def build_manifests(
             "qc_warn": qc_counts["WARN"],
             "qc_fail": qc_counts["FAIL"],
             "flagged_heteroresistance_samples": het_flagged_samples,
-            "cluster_count": None,
+            "cluster_count": batch_cluster_count,
             "lineage_counts": dict(sorted(lineage_counter.items())),
             "resistance_counts_by_drug": res_counts,
         },
@@ -450,8 +459,8 @@ def build_manifests(
                 "results/collated/tbprofiler.txt" if (qc_counts["PASS"] + qc_counts["WARN"]) > 0 else None
             ),
             "validation_summary": None,
-            "phylogeny_tree": None,
-            "snp_distance_matrix": None,
+            "phylogeny_tree": "results/phylogeny/core_snps.treefile" if has_phylogeny_tree else None,
+            "snp_distance_matrix": "results/phylogeny/snp_distance_matrix.tsv" if has_snp_distance_matrix else None,
         },
     }
 
@@ -554,12 +563,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--qc-decisions-dir", type=Path, required=True)
     parser.add_argument("--tbprofiler-dir", type=Path, required=True)
     parser.add_argument("--heteroresistance-dir", type=Path, default=None)
+    parser.add_argument("--clusters-json", type=Path, default=None)
+    parser.add_argument("--has-phylogeny-tree", action="store_true")
+    parser.add_argument("--has-snp-distance-matrix", action="store_true")
     parser.add_argument("--metadata-json", type=Path, required=True)
     parser.add_argument("--reference-info", type=Path, required=True)
     parser.add_argument("--versions-dir", type=Path, default=None)
     parser.add_argument("--contracts-dir", type=Path, required=True)
     parser.add_argument("--pipeline-name", default="tb-drug-resistance-pipeline")
-    parser.add_argument("--pipeline-version", default="1.5.0")
+    parser.add_argument("--pipeline-version", default="1.6.0")
     parser.add_argument("--nextflow-version", default="26.10.9")
     parser.add_argument("--batch-id", default="BATCH-DEFAULT")
     parser.add_argument("--out-manifests-dir", type=Path, required=True)
@@ -595,6 +607,10 @@ def main(argv: list[str] | None = None) -> int:
             sid = payload.get("sample_id") or p.name.removesuffix(".heteroresistance.json")
             het_by_sample[sid] = list(payload.get("heteroresistance_flags") or [])
 
+    clusters_data = None
+    if args.clusters_json and args.clusters_json.exists():
+        clusters_data = json.loads(args.clusters_json.read_text(encoding="utf-8"))
+
     raw_meta = json.loads(args.metadata_json.read_text(encoding="utf-8"))
     if isinstance(raw_meta, list):
         meta_by_sample = {m["sample_id"]: m for m in raw_meta if "sample_id" in m}
@@ -626,6 +642,9 @@ def main(argv: list[str] | None = None) -> int:
         pipeline_version=args.pipeline_version,
         batch_id=effective_batch_id,
         heteroresistance_by_sample=het_by_sample,
+        clusters_data=clusters_data,
+        has_phylogeny_tree=args.has_phylogeny_tree,
+        has_snp_distance_matrix=args.has_snp_distance_matrix,
     )
 
     samples_dir = args.out_manifests_dir / "samples"
