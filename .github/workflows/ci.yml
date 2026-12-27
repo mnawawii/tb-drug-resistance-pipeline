@@ -26,9 +26,10 @@ jobs:
           python3 docs/contracts/validate_contracts.py self-check
           python3 docs/contracts/validate_contracts.py samplesheet samplesheet.v1.csv
 
-      - name: Run Python unit tests (metrics, contracts, shared module lock, QC gate, manifests)
+      - name: Run Python unit tests & baseline figure regeneration check
         run: |
           python3 -m unittest discover -s tests -v
+          python3 scripts/run_validation_and_figures.py --verify-baseline
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -55,7 +56,7 @@ jobs:
         run: |
           nextflow run main.nf --help
 
-      - name: Run nf-test suite (QC gate, Kraken2 gating, threshold sensitivity, manifests)
+      - name: Run nf-test suite (QC gate, Kraken2 gating, independent WHO v3 re-annotation, manifests)
         run: |
           nf-test test --profile docker
 
@@ -63,7 +64,7 @@ jobs:
         run: |
           nextflow run main.nf -profile test,docker
 
-      - name: Verify synthetic test outputs (QC gate, rpoB S450L, validated manifests, MultiQC)
+      - name: Verify synthetic test outputs (QC gate, rpoB S450L, independent re-annotation, validated manifests, MultiQC)
         run: |
           python3 docs/contracts/validate_contracts.py sample-manifest results_test/manifests/samples/synthetic_h37rv_rpoB_S450L.manifest.v1.json
           python3 docs/contracts/validate_contracts.py batch-manifest results_test/manifests/batch_SYNTHETIC-TEST-01.manifest.v1.json
@@ -75,8 +76,9 @@ jobs:
           tbp_path = Path("results_test/tbprofiler/synthetic_h37rv_rpoB_S450L.results.json")
           mqc_path = Path("results_test/multiqc/multiqc_report.html")
           manifest_path = Path("results_test/manifests/samples/synthetic_h37rv_rpoB_S450L.manifest.v1.json")
+          cmp_path = Path("results_test/interpretation/synthetic_h37rv_rpoB_S450L.interpretation_comparison.json")
 
-          for p in (qc_path, tbp_path, mqc_path, manifest_path):
+          for p in (qc_path, tbp_path, mqc_path, manifest_path, cmp_path):
               assert p.is_file(), f"Missing expected output: {p}"
 
           qc = json.loads(qc_path.read_text())
@@ -87,12 +89,15 @@ jobs:
           dr_changes = {(v.get("gene_name"), v.get("change")) for v in tbp.get("dr_variants", [])}
           assert ("rpoB", "p.Ser450Leu") in dr_changes, f"Missing planted rpoB p.Ser450Leu: {dr_changes}"
 
+          cmp = json.loads(cmp_path.read_text())
+          assert cmp["call_discordances"] == 0 and cmp["binary_rs_matches"] == 13, cmp
+
           man = json.loads(manifest_path.read_text())
           assert man["qc"]["status"] == "PASS"
           assert man["qc"]["metrics"]["contamination_estimate_pct"] == 0.0
           rif = next(r for r in man["resistance"] if r["drug_code"] == "RIF")
           assert rif["call"] == "R"
-          print("CI VERIFICATION PASSED: QC Gate PASS, Kraken2 0% contam, rpoB p.Ser450Leu, valid v1 manifests, MultiQC generated.")
+          print("CI VERIFICATION PASSED: QC Gate PASS, independent WHO v3 re-annotation 13/13 match, valid v1 manifests, MultiQC generated.")
           EOF
 
       - name: Upload CI smoke test outputs
@@ -102,6 +107,7 @@ jobs:
           name: ci-smoke-results
           path: |
             results_test/qc/qc_summary.tsv
+            results_test/interpretation/
             results_test/manifests/
             results_test/collated/tbprofiler.txt
             results_test/multiqc/multiqc_report.html

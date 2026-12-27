@@ -27,16 +27,28 @@ nextflow_pipeline {
             assert workflow.success
             def slurper = new groovy.json.JsonSlurper()
 
-            // Passing sample completed TB-Profiler + received valid manifest
+            // Passing sample completed TB-Profiler + retained indexed BAM/VCF + independent WHO v3 comparison
             def passTbp      = path("${outputDir}/tbprofiler/synthetic_h37rv_rpoB_S450L.results.json")
+            def passBam      = path("${outputDir}/aligned/synthetic_h37rv_rpoB_S450L.bam")
+            def passBai      = path("${outputDir}/aligned/synthetic_h37rv_rpoB_S450L.bam.bai")
+            def passVcf      = path("${outputDir}/variants/synthetic_h37rv_rpoB_S450L.vcf.gz")
+            def passTbi      = path("${outputDir}/variants/synthetic_h37rv_rpoB_S450L.vcf.gz.tbi")
+            def passCmp      = path("${outputDir}/interpretation/synthetic_h37rv_rpoB_S450L.interpretation_comparison.json")
             def passManifest = path("${outputDir}/manifests/samples/synthetic_h37rv_rpoB_S450L.manifest.v1.json")
             assert passTbp.exists()
+            assert passBam.exists()
+            assert passBai.exists()
+            assert passVcf.exists()
+            assert passTbi.exists()
+            assert passCmp.exists()
             assert passManifest.exists()
 
-            // Failing sample MUST NOT run TB-Profiler, yet MUST appear in manifests
+            // Failing sample MUST NOT run TB-Profiler or independent re-annotation, yet MUST appear in manifests
             def failTbp      = path("${outputDir}/tbprofiler/synthetic_contaminated_fail.results.json")
+            def failCmp      = path("${outputDir}/interpretation/synthetic_contaminated_fail.interpretation_comparison.json")
             def failManifest = path("${outputDir}/manifests/samples/synthetic_contaminated_fail.manifest.v1.json")
             assert !failTbp.exists()
+            assert !failCmp.exists()
             assert failManifest.exists()
 
             def batchManifest = path("${outputDir}/manifests/batch_SYNTHETIC-GATE-01.manifest.v1.json")
@@ -48,8 +60,16 @@ nextflow_pipeline {
             assert pm.qc.status == "PASS"
             assert pm.qc.metrics.contamination_estimate_pct == 0.0
             assert pm.dr_type == "RR-TB"
+            assert pm.artifacts.vcf == "results/variants/synthetic_h37rv_rpoB_S450L.vcf.gz"
+            assert pm.artifacts.bam_index == "results/aligned/synthetic_h37rv_rpoB_S450L.bam.bai"
             assert pm.resistance.find { r -> r.drug_code == "RIF" }.call == "R"
             assert pm.resistance.find { r -> r.drug_code == "RIF" }.supporting_variants.any { v -> v.gene == "rpoB" && v.hgvs == "p.Ser450Leu" }
+
+            def cmp = slurper.parseText(passCmp.text)
+            assert cmp.call_discordances == 0
+            assert cmp.binary_rs_matches == 13
+            assert cmp.comparisons.find { c -> c.drug_code == "RIF" }.independent_call == "R"
+            assert cmp.comparisons.find { c -> c.drug_code == "RIF" }.independent_variants.contains("p.Ser450Leu")
 
             def fm = slurper.parseText(failManifest.text)
             assert fm.qc.status == "FAIL"

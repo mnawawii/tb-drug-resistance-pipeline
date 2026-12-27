@@ -33,18 +33,18 @@ flowchart LR
     GEN -.-> FQC
     GEN -.-> FP
     FP --> QCG["QC_GATE<br/>(H37Rv BWA/samtools depth +<br/>Kraken2 contamination + PASS/WARN/FAIL)"]
-    QCG -->|"PASS / WARN"| TBP["TBPROFILER_PROFILE<br/>(TB-Profiler 7.0.1 + who_v3)"]
+    QCG -->|"PASS / WARN"| TBP["TBPROFILER_PROFILE<br/>(TB-Profiler 7.0.1 + who_v3<br/>retains BAM/BAI & VCF.gz/TBI)"]
     QCG -->|"FAIL bypasses interpretation"| MAN["BUILD_MANIFESTS<br/>(Per-sample & batch Results Manifest v1<br/>+ in-pipeline schema validation)"]
+    TBP -->|"VCF + JSON"| INT["INTERPRET_RESISTANCE<br/>(Independent WHO v3 VCF re-annotation<br/>+ side-by-side TB-Profiler comparison)"]
     TBP --> COL["TBPROFILER_COLLATE<br/>(Cohort matrix)"]
     TBP --> MAN
     FQC --> MQC
     FP --> MQC
     QCG --> MQC
     TBP --> MQC
-    TBP --> VAL["validate_predictions.py<br/>(Wilson 95% CIs + Discordances)"]
-    MAN --> VAL
-    PH["phenotypes.csv<br/>(CRyPTIC HIGH pDST)"] --> VAL
-    VAL --> REP["generate_report.py<br/>(HTML Report + SVG Figures)"]
+    MAN --> VAL["VALIDATE_PDST / run_validation_and_figures.py<br/>(Wilson 95% CIs, U-call sensitivity & Discordances)"]
+    PH["phenotypes.csv (--pdst_file)<br/>(CRyPTIC HIGH pDST)"] --> VAL
+    VAL --> REP["generate_report.py<br/>(HTML Report + Reproducible SVG Figures)"]
 ```
 
 ## Shared Data Contracts
@@ -109,25 +109,24 @@ nextflow run main.nf -profile docker --limit 1
 nextflow run main.nf -profile docker -resume
 ```
 
-### 3. Run Validation & Generate HTML Report
+### 3. Independent Resistance Interpretation & One-Command pDST Validation
+
+Each QC-passing sample retains its coordinate-sorted BAM/BAI (`results/aligned/`) and bgzipped/tabix-indexed VCF (`results/variants/`). The `INTERPRET_RESISTANCE` step (`scripts/reannotate_vcf_who.py`) independently translates raw VCF coordinates against the pinned H37Rv FASTA/GFF and `who_v3/mutations.json` (recording the catalogue SHA-256) and emits a side-by-side comparison against TB-Profiler (`results/interpretation/<sample_id>.interpretation_comparison.{tsv,json}`).
+
+You can run pDST validation either **inside Nextflow** (pass `--pdst_file phenotypes.csv`) or **standalone in one command** from a batch Results Manifest v1 (or verify baseline reproducibility and SVG figure byte-parity):
 
 ```bash
-python3 scripts/validate_predictions.py \
-  --phenotypes phenotypes.csv \
-  --tbprofiler-dir results/tbprofiler \
-  --qc-json results/qc/qc_summary.json \
-  --outdir results/validation
+# Verify committed 30-isolate CRyPTIC baseline (155/174 concordance, 19 discordant pairs) & SVG figure parity
+python3 scripts/run_validation_and_figures.py --verify-baseline
 
-python3 scripts/generate_report.py \
-  --phenotypes phenotypes.csv \
-  --provenance data/provenance.json \
-  --qc-json results/qc/qc_summary.json \
-  --qc-tsv results/qc/qc_summary.tsv \
-  --validation-json results/validation/validation_summary.json \
-  --validation-dir results/validation \
-  --tbprofiler-dir results/tbprofiler \
-  --outdir report
+# Run manifest-driven validation + reproducible SVG figures & HTML report in one command
+python3 scripts/run_validation_and_figures.py \
+  --batch-manifest results/manifests/batch_BATCH-DEFAULT.manifest.v1.json \
+  --pdst-file phenotypes.csv \
+  --outdir results/validation_report
 ```
+
+See [`docs/validation_methodology.md`](docs/validation_methodology.md) for the calling/interpretation boundary, ternary `U` (WHO Group 3) sensitivity policy, and statistical limitations.
 
 ## Public Data Sources (Accessed `2026-12-26`)
 
@@ -160,6 +159,7 @@ python3 scripts/generate_report.py \
 1. **Small, resistance-enriched sample set (`n = 29` evaluated)**: Stratified enrichment for MDR/RR/pre-XDR/XDR isolates means **PPV and NPV do not reflect real-world clinical prevalence**, and 95% Wilson confidence intervals are wide (particularly for drugs with fewer resistant samples such as LEV, MXF, and AMI).
 2. **CRyPTIC–WHO catalogue data overlap**: Public CRyPTIC Consortium isolates contributed substantially to training the WHO *M. tuberculosis* mutation catalogues (`v1`/`v2`/`v3`) embedded in TB-Profiler (`who_v3`). Sensitivity and specificity observed here may therefore be optimistic relative to an independent prospective clinical cohort.
 3. **Phenotypic reference & pre-analytical variability**: Binary ECOFF cutoffs compress continuous MIC distributions, creating expected discordance for low-level resistance variants straddling the ECOFF, while rare culture–WGS sample swaps can disproportionately impact small-cohort summary metrics.
+4. **Ternary `U`-call handling & catalogue version dependence**: Primary binary 2×2 tables follow WHO convention by mapping WHO Group 3 (`U`, uncertain significance) calls to predicted `S` (`sensitivity_analysis_u_excluded` reports metrics excluding `U` calls). Re-running under a different catalogue release (e.g., WHO v2 vs v3) changes drug-grade assignments; see [`docs/validation_methodology.md`](docs/validation_methodology.md).
 
 ## Citations
 
