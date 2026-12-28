@@ -8,7 +8,9 @@
 
 Can a fully containerized, version-pinned whole-genome sequencing (WGS) workflow accurately predict *Mycobacterium tuberculosis* drug resistance across first- and second-line antitubercular drugs compared with quantitative broth microdilution phenotypic drug susceptibility testing (pDST) — and what biological or technical mechanisms plausibly explain remaining genotype–phenotype discordances?
 
-This pipeline processes paired-end Illumina WGS reads from the public **CRyPTIC Consortium** compendium (`n = 30` stratified isolates across 8 global sites) using **Nextflow (DSL2)**, **Docker (BioContainers)**, and **TB-Profiler `7.0.1`** with the pinned **`who_v3`** resistance catalogue (`commit 618cf0ff`), then benchmarks genotypic calls against `HIGH`-quality CRyPTIC pDST across six antibiotics (**rifampicin, isoniazid, ethambutol, levofloxacin, moxifloxacin, and amikacin**).
+This pipeline processes paired-end Illumina WGS reads from the public **CRyPTIC Consortium** compendium (`n = 30` stratified isolates across 8 global sites) using **Nextflow (DSL2)**, **Docker (BioContainers)**, and **TB-Profiler `7.0.1`** with the pinned **`who_v3`** resistance catalogue (`commit 618cf0ff`), then benchmarks genotypic calls against `HIGH`-quality CRyPTIC pDST across six antibiotics (**rifampicin, isoniazid, ethambutol, levofloxacin, moxifloxacin, and amikacin**). It forms the analytical core of the [**Connected TB Genomics Portfolio**](https://github.com/mnawawii/portfolio/blob/main/docs/SERIES_OVERVIEW.md), consuming **Samplesheet v1 CSVs** from `lims-simulation`, reusing pinned modules from `nf-variant-calling v2.0.0`, and emitting **Results Manifest v1 JSON** consumed by manifest-only reports, the LIMS simulation, and the static portfolio dashboard.
+
+> **One-command quick start (synthetic H37Rv CI smoke test):** `nextflow run main.nf -profile test,docker`
 
 ## Workflow Architecture & Shared Modules
 
@@ -222,6 +224,7 @@ For laboratories running targeted amplicon sequencing (e.g., Deeplex Myc-TB + Mi
 5. Di Tommaso P, Chatzou M, Floden EW, Barja PP, Palumbo E, Notredame C (2017). *Nextflow enables reproducible computational workflows*. **Nature Biotechnology**, 35(4): 316–319. https://doi.org/10.1038/nbt.3820
 6. Wilson EB (1927). *Probable inference, the law of succession, and statistical inference*. **Journal of the American Statistical Association**, 22(158): 209–212. https://doi.org/10.1080/01621459.1927.10502953
 
-## License
+## Software Citation & License
 
-Released under the [MIT License](LICENSE).
+- **Citation:** Machine-readable metadata is provided in [`CITATION.cff`](CITATION.cff).
+- **License:** Released under the [MIT License](LICENSE).
