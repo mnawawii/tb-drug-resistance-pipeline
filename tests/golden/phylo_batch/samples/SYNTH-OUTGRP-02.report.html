@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>TB Genomics Sample Report — SYNTH-OUTGRP-02 (SYNTHETIC-PHYLO-01)</title>
+  <style>:root {
+  --bg: #ffffff;
+  --surface: #f8fafc;
+  --border: #cbd5e1;
+  --text: #0f172a;
+  --muted: #475569;
+  --link: #1d4ed8;
+  --pass-fg: #14532d;
+  --pass-bg: #dcfce7;
+  --pass-bd: #15803d;
+  --warn-fg: #78350f;
+  --warn-bg: #fef3c7;
+  --warn-bd: #b45309;
+  --fail-fg: #7f1d1d;
+  --fail-bg: #fee2e2;
+  --fail-bd: #b91c1c;
+  --info-fg: #1e3a8a;
+  --info-bg: #dbeafe;
+  --info-bd: #1d4ed8;
+  --neutral-fg: #1e293b;
+  --neutral-bg: #e2e8f0;
+  --neutral-bd: #64748b;
+  --disclaimer-fg: #7f1d1d;
+  --disclaimer-bg: #fef2f2;
+  --disclaimer-bd: #b91c1c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 24px 16px 40px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+}
+.container {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--info-bg);
+  color: var(--info-fg);
+  padding: 8px 12px;
+  border: 2px solid var(--info-bd);
+  font-weight: 700;
+}
+.skip-link:focus {
+  left: 16px;
+  top: 12px;
+  z-index: 1000;
+}
+a { color: var(--link); text-decoration: underline; }
+.disclaimer-banner {
+  background: var(--disclaimer-bg);
+  color: var(--disclaimer-fg);
+  border: 2px solid var(--disclaimer-bd);
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+}
+.disclaimer-title {
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  margin: 0 0 4px 0;
+}
+.disclaimer-body {
+  margin: 0;
+  font-size: 12.5px;
+}
+header.report-header {
+  border-bottom: 2px solid var(--text);
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+}
+h1 {
+  font-size: 22px;
+  line-height: 1.25;
+  margin: 0 0 6px 0;
+  color: var(--text);
+}
+.header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+h2 {
+  font-size: 16px;
+  line-height: 1.3;
+  margin: 24px 0 10px 0;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+h3 {
+  font-size: 14px;
+  line-height: 1.3;
+  margin: 14px 0 8px 0;
+  color: var(--text);
+}
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+.kpi-label {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-weight: 700;
+  margin: 0 0 4px 0;
+}
+.kpi-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text);
+  margin: 0;
+}
+.kpi-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 2px 0 0 0;
+}
+dl.kv-list {
+  display: grid;
+  grid-template-columns: minmax(135px, auto) 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+dl.kv-list dt {
+  font-weight: 700;
+  color: var(--muted);
+}
+dl.kv-list dd {
+  margin: 0;
+  color: var(--text);
+  word-break: break-word;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+}
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.badge-pass { color: var(--pass-fg); background: var(--pass-bg); border-color: var(--pass-bd); }
+.badge-warn { color: var(--warn-fg); background: var(--warn-bg); border-color: var(--warn-bd); }
+.badge-fail { color: var(--fail-fg); background: var(--fail-bg); border-color: var(--fail-bd); }
+.badge-info { color: var(--info-fg); background: var(--info-bg); border-color: var(--info-bd); }
+.badge-neutral { color: var(--neutral-fg); background: var(--neutral-bg); border-color: var(--neutral-bd); }
+.callout {
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 10px 0 14px 0;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.callout-warn {
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border-color: var(--warn-bd);
+}
+.callout-fail {
+  color: var(--fail-fg);
+  background: var(--fail-bg);
+  border-color: var(--fail-bd);
+}
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: var(--bg);
+}
+caption {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: 7px 9px;
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 12px;
+}
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.chart-box {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  background: var(--bg);
+  margin-bottom: 14px;
+  overflow-x: auto;
+}
+footer.report-footer {
+  margin-top: 28px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body {
+    padding: 0;
+    font-size: 11px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .skip-link, .no-print { display: none !important; }
+  .card, section, tr, .disclaimer-banner, .callout, .chart-box {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  h2 { break-after: avoid; page-break-after: avoid; }
+  a { color: var(--text); text-decoration: none; }
+}</style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="container">
+    <div class="disclaimer-banner" role="note" aria-label="Research use only disclaimer">
+      <p class="disclaimer-title">&#9888; RESEARCH USE ONLY — NOT A VALIDATED CLINICAL DIAGNOSTIC TOOL</p>
+      <p class="disclaimer-body">This report is generated from public or synthetic sequencing data for research, method evaluation, and laboratory bioinformatics workflow demonstration only. It must NOT be used to diagnose disease, select patient therapy, or infer epidemiological transmission without independent clinical validation and contact tracing.</p>
+    </div>
+
+    <header class="report-header">
+      <h1><em>Mycobacterium tuberculosis</em> Sample Report: <span class="mono">SYNTH-OUTGRP-02</span></h1>
+      <div class="header-meta">
+        <span>Batch: <strong class="mono">SYNTHETIC-PHYLO-01</strong></span>
+        <span class="badge badge-info">WGS &middot; Illumina</span>
+        <span>QC: <span class="badge badge-pass">&#10003; PASS</span></span>
+        <span>DR Classification: <span class="badge badge-fail">&#9679; RR-TB</span></span>
+         &middot; <a class="no-print" href="../batch_SYNTHETIC-PHYLO-01.report.html">&larr; Back to Batch Report (SYNTHETIC-PHYLO-01)</a>
+      </div>
+    </header>
+
+    <main id="main-content">
+      
+
+      <section aria-labelledby="sec-provenance">
+        <h2 id="sec-provenance">1. Analysis Provenance &amp; Software Versions</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Pipeline &amp; Contract</h3>
+            <dl class="kv-list">
+              <dt>Pipeline</dt><dd class="mono">tb-drug-resistance-pipeline v1.6.0</dd>
+              <dt>Manifest Schema</dt><dd class="mono">Results Manifest v1.0.0</dd>
+              <dt>Generated (UTC)</dt><dd class="mono">2026-12-27T13:01:48Z</dd>
+              <dt>Tool Versions</dt><dd class="mono">nextflow 26.10.9, tb_profiler 7.0.1</dd>
+            </dl>
+          </div>
+          <div class="card">
+            <h3>Reference &amp; Resistance Catalogue</h3>
+            <dl class="kv-list">
+              <dt>Reference</dt><dd>Mycobacterium tuberculosis H37Rv (<span class="mono">NC_000962.3</span>, 4,411,532 bp)</dd>
+              <dt>Reference SHA-256</dt><dd class="mono">7846c3926a60...</dd>
+              <dt>Catalogue</dt><dd>WHO MTB Mutation Catalogue <span class="mono">who_v3</span> (2026-03-11)</dd>
+              <dt>Catalogue Commit</dt><dd class="mono">618cf0ff</dd>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="sec-qc">
+        <h2 id="sec-qc">2. Sequencing Quality Control Gate</h2>
+        <div class="card" style="margin-bottom:12px;">
+          <dl class="kv-list">
+            <dt>QC Gate Decision</dt><dd><span class="badge badge-pass">&#10003; PASS</span></dd>
+            <dt>Machine-Readable Reasons</dt><dd><span class="badge badge-pass">NONE — All QC thresholds met</span></dd>
+          </dl>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <caption>Per-sample sequencing quality and contamination metrics</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="num">Mean Depth</th>
+                <th scope="col" class="num">Median Depth</th>
+                <th scope="col" class="num">Breadth &ge;10&times;</th>
+                <th scope="col" class="num">% Mapped</th>
+                <th scope="col" class="num">Contamination</th>
+                <th scope="col">Contam. Method</th>
+                <th scope="col" class="num">Q30 Rate</th>
+                <th scope="col" class="num">GC Content</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num">1.42&times;</td>
+                <td class="num">0.00&times;</td>
+                <td class="num">4.99%</td>
+                <td class="num">100.00%</td>
+                <td class="num">0.00%</td>
+                <td class="mono">kraken2</td>
+                <td class="num">100.00%</td>
+                <td class="num">64.65%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="sec-resistance">
+        <h2 id="sec-resistance">3. Drug-Resistance Interpretation (WHO Catalogue Graded)</h2>
+        <div class="table-wrap"><table><caption>Per-drug genotypic resistance predictions ordered by shared vocabulary (v1)</caption><thead><tr><th scope="col">Code</th><th scope="col">Antibiotic</th><th scope="col">Call</th><th scope="col">Supporting Variants (Gene, HGVS, AF, Depth)</th><th scope="col">WHO Confidence Grade</th><th scope="col">Note</th></tr></thead><tbody><tr><td class="mono"><strong>RIF</strong></td><td>Rifampicin</td><td><span class="badge badge-fail">&#9679; R (Resistant)</span></td><td><span class="mono"><strong>rpoB</strong> p.Ser450Leu (c.1349C&gt;T)</span> [AF=100.0%, depth=31&times;]</td><td>Assoc w R</td><td>—</td></tr><tr><td class="mono"><strong>INH</strong></td><td>Isoniazid</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr><tr><td class="mono"><strong>EMB</strong></td><td>Ethambutol</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr><tr><td class="mono"><strong>PZA</strong></td><td>Pyrazinamide</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr><tr><td class="mono"><strong>LEV</strong></td><td>Levofloxacin</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr><tr><td class="mono"><strong>MXF</strong></td><td>Moxifloxacin</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr><tr><td class="mono"><strong>BDQ</strong></td><td>Bedaquiline</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr><tr><td class="mono"><strong>LZD</strong></td><td>Linezolid</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr><tr><td class="mono"><strong>CFZ</strong></td><td>Clofazimine</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr><tr><td class="mono"><strong>DLM</strong></td><td>Delamanid</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr><tr><td class="mono"><strong>AMI</strong></td><td>Amikacin</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr><tr><td class="mono"><strong>STM</strong></td><td>Streptomycin</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr><tr><td class="mono"><strong>ETH</strong></td><td>Ethionamide</td><td><span class="badge badge-pass">&#9675; S (Susceptible)</span></td><td>Wild-type (no WHO Group 1/2/3 variant detected)</td><td>—</td><td>—</td></tr></tbody></table></div>
+      </section>
+
+      <section aria-labelledby="sec-het">
+        <h2 id="sec-het">4. Exploratory Heteroresistance Flags</h2>
+        <p>None detected. <em>(Exploratory heteroresistance screen never overrides primary S/R/U calls.)</em></p>
+      </section>
+
+      <section aria-labelledby="sec-lineage-cluster">
+        <h2 id="sec-lineage-cluster">5. Lineage Assignment &amp; Transmission Cluster Summary</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>MTBC Lineage</h3>
+            <dl class="kv-list"><dt>Main Lineage</dt><dd class="mono">lineage4</dd><dt>Sub-Lineage</dt><dd class="mono">lineage4.3.3</dd><dt>Mixed Infection</dt><dd><span class="badge badge-pass">&#10003; No</span></dd><dt>Supporting Lineages</dt><dd class="mono">lineage4.3.3</dd></dl>
+          </div>
+          <div class="card">
+            <h3>Core-SNP Cluster Membership</h3>
+            <dl class="kv-list"><dt>Cluster ID</dt><dd><span class="badge badge-neutral">Singleton (unclustered)</span></dd><dt>SNP Threshold</dt><dd>&le; 12 masked core SNPs</dd><dt>Nearest Neighbour</dt><dd class="mono">SYNTH-OUTGRP-01 (30 SNPs)</dd><dt>Method</dt><dd class="mono">single_linkage_masked_core_snp</dd></dl><p class="kpi-sub" style="margin-top:8px;"><em>Method demonstration only: genomic proximity alone does not prove direct transmission without epidemiological investigation.</em></p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="sec-artifacts">
+        <h2 id="sec-artifacts">6. Linked Pipeline Artifacts</h2>
+        <div class="table-wrap">
+          <table>
+            <caption>Relative paths to supporting pipeline artifacts recorded in manifest</caption>
+            <thead>
+              <tr><th scope="col">Artifact</th><th scope="col">Path</th></tr>
+            </thead>
+            <tbody><tr><td class="mono">multiqc_report</td><td class="mono">results/multiqc/multiqc_report.html</td></tr><tr><td class="mono">vcf</td><td class="mono">results/variants/SYNTH-OUTGRP-02.vcf.gz</td></tr><tr><td class="mono">vcf_index</td><td class="mono">results/variants/SYNTH-OUTGRP-02.vcf.gz.tbi</td></tr><tr><td class="mono">bam</td><td class="mono">results/aligned/SYNTH-OUTGRP-02.bam</td></tr><tr><td class="mono">bam_index</td><td class="mono">results/aligned/SYNTH-OUTGRP-02.bam.bai</td></tr><tr><td class="mono">tbprofiler_json</td><td class="mono">results/tbprofiler/SYNTH-OUTGRP-02.results.json</td></tr><tr><td class="mono">report</td><td class="mono">null</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="report-footer">
+      Generated strictly from Results Manifest v1.0.0 (<span class="mono">SYNTH-OUTGRP-02.manifest.v1.json</span>).
+      Research use only — not a validated clinical diagnostic tool.
+    </footer>
+  </div>
+</body>
+</html>

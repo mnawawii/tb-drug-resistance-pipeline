@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+title: "tb-drug-resistance-pipeline: Nextflow DSL2 M. tuberculosis WGS AMR Prediction, QC Gating, Heteroresistance, Phylogeny & Reporting Pipeline"
+message: "If you use this pipeline, v1 data contracts, or validation scripts, please cite it using the metadata below."
+type: software
+authors:
+  - given-names: "Muhamad"
+    family-names: "Nawawi"
+    affiliation: "Research Center for Care and Control of Infectious Disease (RC3ID), Universitas Padjadjaran"
+repository-code: "https://github.com/mnawawii/tb-drug-resistance-pipeline"
+license: "MIT"
+version: "1.8.0"
+date-released: "2026-12-28"
+keywords:
+  - "Mycobacterium tuberculosis"
+  - "antimicrobial resistance"
+  - "Nextflow"
+  - "TB-Profiler"
+  - "WHO mutation catalogue"
+  - "phylogeny"
+abstract: >-
+  Containerized Nextflow DSL2 pipeline for Mycobacterium tuberculosis whole-genome
+  sequencing quality control gating, WHO v3 drug-resistance prediction and independent
+  VCF re-annotation, pDST concordance validation, exploratory heteroresistance screening,
+  masked core-SNP phylogeny and clustering, and manifest-only WCAG AA HTML/tNGS reporting.
+  Research use only; not a validated clinical diagnostic tool.

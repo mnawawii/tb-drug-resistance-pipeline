@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/mnawawii/tb-drug-resistance-pipeline/main/nextflow_schema.json",
+  "title": "tb-drug-resistance-pipeline parameters",
+  "description": "Reproducible Nextflow DSL2 pipeline for M. tuberculosis WGS drug-resistance prediction, formal QC gating, and Results Manifest v1 emission (research use only).",
+  "type": "object",
+  "$defs": {
+    "input_output_options": {
+      "title": "Input/output options",
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "string",
+          "format": "file-path",
+          "default": "./samplesheet.v1.csv",
+          "description": "Path to Samplesheet v1 CSV file supporting local FASTQ paths or remote ENA URLs."
+        },
+        "outdir": {
+          "type": "string",
+          "format": "directory-path",
+          "default": "./results",
+          "description": "Output directory where results are published."
+        },
+        "batch_id": {
+          "type": "string",
+          "default": "BATCH-DEFAULT",
+          "description": "Fallback batch identifier for Results Manifest v1 when samplesheet rows span multiple batches or synthetic mode is active."
+        },
+        "pdst_file": {
+          "type": ["string", "null"],
+          "format": "file-path",
+          "default": null,
+          "description": "Optional pDST phenotypes CSV file to run manifest-driven pDST validation inside the pipeline."
+        },
+        "limit": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "default": null,
+          "description": "Optional maximum number of samples to process."
+        },
+        "allow_legacy_samplesheet": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow legacy 3-column samplesheets with a deprecation warning."
+        },
+        "synthetic_test": {
+          "type": "boolean",
+          "default": false,
+          "description": "Generate synthetic H37Rv rpoB p.Ser450Leu paired-end reads inside work/ for CI smoke testing."
+        },
+        "synthetic_include_fail": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also synthesize a contaminated failing sample in synthetic_test mode to verify QC gating."
+        },
+        "synthetic_include_het": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also synthesize a 5% AF embB p.Gln497Arg heteroresistance sample in synthetic_test mode."
+        },
+        "synthetic_phylo_test": {
+          "type": "boolean",
+          "default": false,
+          "description": "Run built-in 6-isolate synthetic multi-lineage and 5/12-SNP cluster phylogeny demonstration cohort."
+        }
+      }
+    },
+    "tbprofiler_options": {
+      "title": "TB-Profiler & Independent Re-Annotation options",
+      "type": "object",
+      "properties": {
+        "tbprofiler_db": {
+          "type": "string",
+          "default": "who_v3",
+          "description": "Pinned TB-Profiler resistance database name."
+        },
+        "tbprofiler_db_commit": {
+          "type": "string",
+          "default": "618cf0ff",
+          "description": "Expected TB-Profiler database commit hash asserted at runtime."
+        },
+        "interp_min_af": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.10,
+          "description": "Minimum allele frequency for independent VCF WHO v3 re-annotation."
+        },
+        "interp_min_depth": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 10,
+          "description": "Minimum read depth for independent VCF WHO v3 re-annotation."
+        }
+      }
+    },
+    "qc_gate_options": {
+      "title": "Formal QC Gate & Contamination options",
+      "type": "object",
+      "properties": {
+        "qc_depth_metric": {
+          "type": "string",
+          "enum": ["genome", "target"],
+          "default": "genome",
+          "description": "Depth metric evaluated against min_mean_depth ('genome' for WGS, 'target' for targeted/synthetic CI test)."
+        },
+        "min_mean_depth": {
+          "type": "number",
+          "minimum": 0,
+          "default": 30.0,
+          "description": "FAIL cutoff: minimum median genome/target depth (x)."
+        },
+        "min_pct_mapped": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 90.0,
+          "description": "FAIL cutoff: minimum percentage of trimmed reads mapped to H37Rv."
+        },
+        "min_genome_cov_10x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 95.0,
+          "description": "FAIL cutoff: minimum percentage of H37Rv genome covered at >=10x depth."
+        },
+        "max_contamination_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 5.0,
+          "description": "FAIL cutoff: maximum percentage of non-MTBC reads classified by Kraken2."
+        },
+        "warn_mean_depth": {
+          "type": "number",
+          "minimum": 0,
+          "default": 40.0,
+          "description": "WARN cutoff: flag BORDERLINE_DEPTH if depth is below this value."
+        },
+        "warn_pct_mapped": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 95.0,
+          "description": "WARN cutoff: flag BORDERLINE_PCT_MAPPED if mapped percentage is below this value."
+        },
+        "warn_genome_cov_10x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 97.0,
+          "description": "WARN cutoff: flag BORDERLINE_GENOME_COV_10X if breadth >=10x is below this value."
+        },
+        "warn_contamination_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 2.0,
+          "description": "WARN cutoff: flag BORDERLINE_CONTAMINATION if non-MTBC reads exceed this value."
+        },
+        "warn_q30_rate_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 80.0,
+          "description": "WARN cutoff: flag LOW_Q30_RATE if post-trim Q30 rate is below this value."
+        },
+        "kraken2_db": {
+          "type": ["string", "null"],
+          "format": "directory-path",
+          "default": null,
+          "description": "Optional path to a local Kraken2 database directory (see scripts/fetch_kraken2_db.sh)."
+        },
+        "build_synthetic_kraken2_db": {
+          "type": "boolean",
+          "default": false,
+          "description": "Build a tiny deterministic MTB+decoy Kraken2 test database inside work/ for CI testing."
+        },
+        "require_contamination_check": {
+          "type": "boolean",
+          "default": false,
+          "description": "Fail samples if Kraken2 contamination report is unavailable."
+        }
+      }
+    },
+    "heteroresistance_options": {
+      "title": "Exploratory Heteroresistance Screening options",
+      "type": "object",
+      "properties": {
+        "het_min_af": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.03,
+          "description": "Minimum minor allele frequency (AF) required to flag a WHO Group 1/2 resistance variant."
+        },
+        "het_max_af": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.25,
+          "description": "Upper AF bound (exclusive) for flagging minority/sub-threshold resistance variants."
+        },
+        "het_min_depth": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 30,
+          "description": "Minimum total read depth (x) at a candidate heteroresistance locus."
+        },
+        "het_min_alt_reads": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 3,
+          "description": "Minimum alternate-supporting reads at a candidate heteroresistance locus."
+        },
+        "het_min_strand_reads": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 1,
+          "description": "Minimum alternate-supporting reads required on EACH strand (SAF and SAR) to reject strand-biased artifacts."
+        },
+        "het_min_mapq": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 20,
+          "description": "Minimum mapping quality passed to FreeBayes --pooled-continuous."
+        },
+        "het_min_baseq": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 20,
+          "description": "Minimum base quality passed to FreeBayes --pooled-continuous."
+        }
+      }
+    },
+    "phylogeny_clustering_options": {
+      "title": "Masked Core-SNP Phylogeny & Clustering options",
+      "type": "object",
+      "properties": {
+        "run_phylogeny": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run masked core-SNP alignment, pairwise SNP distances, single-linkage clustering, and IQ-TREE ML phylogeny."
+        },
+        "mask_dr_genes": {
+          "type": "boolean",
+          "default": true,
+          "description": "Mask WHO v3 drug-resistance loci (genes.bed) alongside repetitive regions (mask.bed) to avoid DR homoplasy bias."
+        },
+        "core_min_depth": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 10,
+          "description": "Minimum per-site read depth required to call a position in the core consensus."
+        },
+        "core_min_af": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1,
+          "default": 0.75,
+          "description": "Minimum allele frequency required for a homozygous haploid core-SNP call."
+        },
+        "core_min_mapq": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 30,
+          "description": "Minimum mapping quality for core-SNP mpileup and callable BED."
+        },
+        "core_min_baseq": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 20,
+          "description": "Minimum base quality for core-SNP mpileup and callable BED."
+        },
+        "core_min_call_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.95,
+          "description": "Minimum fraction of QC-passing samples with non-N calls required to retain a polymorphic core-SNP site."
+        },
+        "cluster_snp_threshold": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 12,
+          "description": "Primary single-linkage pairwise SNP distance threshold recorded in Results Manifest v1."
+        },
+        "cluster_tight_snp_threshold": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 5,
+          "description": "Secondary tight single-linkage pairwise SNP distance threshold reported in clusters.json/tsv and figures."
+        },
+        "phylo_seed": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 2026,
+          "description": "Deterministic random seed passed to IQ-TREE."
+        }
+      }
+    },
+    "max_job_request_options": {
+      "title": "Max job request options",
+      "type": "object",
+      "properties": {
+        "max_cpus": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 4,
+          "description": "Maximum number of CPUs that can be requested by any single process."
+        },
+        "max_memory": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+)?\\.?\\s*(B|KB|MB|GB|TB)$",
+          "default": "12.GB",
+          "description": "Maximum memory that can be requested by any single process."
+        },
+        "help": {
+          "type": "boolean",
+          "default": false,
+          "description": "Display pipeline help message and exit."
+        }
+      }
+    }
+  },
+  "allOf": [
+    { "$ref": "#/$defs/input_output_options" },
+    { "$ref": "#/$defs/tbprofiler_options" },
+    { "$ref": "#/$defs/heteroresistance_options" },
+    { "$ref": "#/$defs/phylogeny_clustering_options" },
+    { "$ref": "#/$defs/qc_gate_options" },
+    { "$ref": "#/$defs/max_job_request_options" }
+  ]
+}

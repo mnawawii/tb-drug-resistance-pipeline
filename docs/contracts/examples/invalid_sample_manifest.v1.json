@@ -1,0 +1,59 @@
+{
+  "schema_version": "2.0.0",
+  "disclaimer": "short",
+  "sample_id": "Patient 01",
+  "batch_id": "BATCH-2026-01",
+  "platform": "illumina",
+  "assay": "wgs",
+  "generated_at_utc": "not-a-timestamp",
+  "pipeline_name": "tb-drug-resistance-pipeline",
+  "pipeline_version": "1.0.0",
+  "tool_versions": {
+    "tb_profiler": "7.0.1"
+  },
+  "reference": {
+    "name": "H37Rv",
+    "accession": "NC_000962.3",
+    "length_bp": 4411532
+  },
+  "catalogue": {
+    "name": "WHO MTB Mutation Catalogue",
+    "version": "who_v3",
+    "commit": "618cf0ff"
+  },
+  "qc": {
+    "status": "FAIL",
+    "reasons": [],
+    "metrics": {
+      "mean_depth": -5,
+      "breadth_10x_pct": 120.5,
+      "pct_mapped": 99.0,
+      "contamination_estimate_pct": null
+    }
+  },
+  "lineage": null,
+  "resistance": [
+    {
+      "drug_code": "AMK",
+      "drug_name": "amikacin",
+      "call": "RESISTANT",
+      "supporting_variants": [
+        {
+          "gene": "rpoB",
+          "hgvs": "S450L",
+          "allele_frequency": 1.5,
+          "depth": 80,
+          "who_confidence_grade": "Group 1"
+        }
+      ]
+    }
+  ],
+  "heteroresistance_flags": [],
+  "cluster": null,
+  "artifacts": {
+    "multiqc_report": null,
+    "vcf": null,
+    "bam_index": null,
+    "report": null
+  }
+}

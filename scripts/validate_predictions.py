@@ -483,30 +483,206 @@ def evaluate_cohort(
     return metrics_by_drug, discordant_cases, exclusion_summary
 
 
-def main() -> None:
+def load_from_batch_manifest(
+    batch_manifest_path: Path,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], dict[str, dict[str, str]]]:
+    """
+    Convert a Results Manifest v1 batch JSON into (tb_jsons, qc_map, manifest_calls_by_sample)
+    compatible with evaluate_cohort() plus ternary S/R/U call tracking.
+    """
+    batch = json.loads(batch_manifest_path.read_text(encoding="utf-8"))
+    tb_jsons: dict[str, dict[str, Any]] = {}
+    qc_map: dict[str, dict[str, Any]] = {}
+    calls_by_sample: dict[str, dict[str, str]] = {}
+
+    for sm in batch.get("samples", []):
+        sid = sm["sample_id"]
+        qc = sm.get("qc", {})
+        metrics = qc.get("metrics", {})
+        reasons = qc.get("reasons", [])
+        qc_map[sid] = {
+            "sample_id": sid,
+            "qc_status": qc.get("status", "UNKNOWN"),
+            "qc_flags": ";".join(reasons) if reasons else "NONE",
+            "genome_median_depth": metrics.get("median_depth") or metrics.get("mean_depth"),
+            "genome_mean_depth": metrics.get("mean_depth"),
+            "target_median_depth": metrics.get("median_depth") or metrics.get("mean_depth"),
+            "pct_reads_mapped": metrics.get("pct_mapped"),
+            "genome_cov_10x_pct": metrics.get("breadth_10x_pct"),
+        }
+
+        lin = sm.get("lineage") or {}
+        dr_variants: list[dict[str, Any]] = []
+        other_variants: list[dict[str, Any]] = []
+        qc_fail_variants: list[dict[str, Any]] = []
+        sample_calls: dict[str, str] = {}
+
+        for entry in sm.get("resistance", []):
+            dname = entry["drug_name"]
+            call = entry["call"]
+            sample_calls[dname] = call
+            for v in entry.get("supporting_variants", []):
+                rec = {
+                    "gene_name": v.get("gene"),
+                    "locus_tag": v.get("locus_tag"),
+                    "change": v.get("hgvs"),
+                    "nucleotide_change": v.get("nucleotide_change") or v.get("hgvs"),
+                    "type": v.get("variant_type") or "NA",
+                    "depth": v.get("depth"),
+                    "freq": v.get("allele_frequency"),
+                    "filter": v.get("filter") or "pass",
+                    "drugs": [{"drug": dname, "confidence": v.get("who_confidence_grade")}],
+                    "gene_associated_drugs": [dname],
+                }
+                if call == "R":
+                    dr_variants.append(rec)
+                else:
+                    other_variants.append(rec)
+
+        for flag in sm.get("heteroresistance_flags", []):
+            # Map drug_code to lowercase name via matching resistance entries if present
+            code_to_name = {e["drug_code"]: e["drug_name"] for e in sm.get("resistance", [])}
+            dname = code_to_name.get(flag.get("drug_code", ""), "")
+            qc_fail_variants.append(
+                {
+                    "gene_name": flag.get("gene"),
+                    "change": flag.get("hgvs"),
+                    "nucleotide_change": flag.get("hgvs"),
+                    "type": "heteroresistance_flag",
+                    "depth": flag.get("depth"),
+                    "freq": flag.get("allele_frequency"),
+                    "filter": "soft_fail",
+                    "drugs": [{"drug": dname, "confidence": flag.get("who_confidence_grade")}],
+                    "gene_associated_drugs": [dname] if dname else [],
+                }
+            )
+
+        calls_by_sample[sid] = sample_calls
+        if qc.get("status") != "FAIL":
+            tb_jsons[sid] = {
+                "main_lineage": lin.get("main_lineage") or "NA",
+                "sub_lineage": lin.get("sub_lineage") or "NA",
+                "drtype": sm.get("dr_type") or "NA",
+                "dr_variants": dr_variants,
+                "other_variants": other_variants,
+                "qc_fail_variants": qc_fail_variants,
+            }
+
+    return tb_jsons, qc_map, calls_by_sample
+
+
+def evaluate_u_call_sensitivity(
+    phenotypes: list[dict[str, str]],
+    calls_by_sample: dict[str, dict[str, str]],
+    qc_map: dict[str, dict[str, Any]],
+    drugs: tuple[str, ...],
+) -> dict[str, dict[str, Any]]:
+    """
+    Report per-drug ternary S/R/U counts and binary metrics when genotypic 'U'
+    (WHO Group 3 uncertain / indeterminate) calls are excluded rather than mapped to 'S'.
+    """
+    out: dict[str, dict[str, Any]] = {}
+    for drug in drugs:
+        tp = tn = fp = fn = 0
+        n_geno_u = 0
+        for row in phenotypes:
+            sid = row["sample_id"]
+            if qc_map.get(sid, {}).get("qc_status") == "FAIL":
+                continue
+            pheno = (row.get(drug) or "").strip()
+            qual = (row.get(f"{drug}_quality") or "").strip()
+            if pheno not in ("R", "S") or qual != "HIGH":
+                continue
+            geno = calls_by_sample.get(sid, {}).get(drug)
+            if geno is None:
+                continue
+            if geno == "U":
+                n_geno_u += 1
+                continue
+            if pheno == "R" and geno == "R":
+                tp += 1
+            elif pheno == "S" and geno == "S":
+                tn += 1
+            elif pheno == "S" and geno == "R":
+                fp += 1
+            elif pheno == "R" and geno == "S":
+                fn += 1
+        m = compute_binary_metrics(tp, tn, fp, fn)
+        m["drug"] = drug
+        m["n_geno_u_excluded"] = n_geno_u
+        out[drug] = m
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Validate TB-Profiler predictions against CRyPTIC pDST."
+        description="Validate TB-Profiler or Results Manifest v1 predictions against pDST."
     )
-    parser.add_argument("--phenotypes", type=Path, required=True)
-    parser.add_argument("--tbprofiler-dir", type=Path, required=True)
-    parser.add_argument("--qc-json", type=Path, required=True)
+    parser.add_argument(
+        "--phenotypes",
+        "--pdst-file",
+        dest="phenotypes",
+        type=Path,
+        required=True,
+        help="Path to pDST phenotypes CSV file (e.g., phenotypes.csv).",
+    )
+    parser.add_argument(
+        "--batch-manifest",
+        type=Path,
+        default=None,
+        help="Optional Results Manifest v1 batch JSON (preferred manifest-driven input).",
+    )
+    parser.add_argument(
+        "--tbprofiler-dir",
+        type=Path,
+        default=None,
+        help="Legacy input: directory containing <sample_id>.results.json files.",
+    )
+    parser.add_argument(
+        "--qc-json",
+        type=Path,
+        default=None,
+        help="Legacy input: qc_summary.json file.",
+    )
     parser.add_argument("--outdir", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     args.outdir.mkdir(parents=True, exist_ok=True)
 
     with args.phenotypes.open("r", encoding="utf-8", newline="") as fh:
         phenotypes = list(csv.DictReader(fh))
 
-    with args.qc_json.open("r", encoding="utf-8") as fh:
-        qc_summary = json.load(fh)
-    qc_map = {s["sample_id"]: s for s in qc_summary.get("samples", [])}
+    calls_by_sample: dict[str, dict[str, str]] = {}
+    qc_thresholds: dict[str, Any] = {}
 
-    tb_jsons: dict[str, dict[str, Any]] = {}
-    for jp in sorted(args.tbprofiler_dir.glob("*.results.json")):
-        sid = jp.name.removesuffix(".results.json")
-        with jp.open("r", encoding="utf-8") as fh:
-            tb_jsons[sid] = json.load(fh)
+    if args.batch_manifest is not None:
+        tb_jsons, qc_map, calls_by_sample = load_from_batch_manifest(args.batch_manifest)
+        input_mode = "results_manifest_v1"
+    else:
+        if args.tbprofiler_dir is None or args.qc_json is None:
+            parser.error("Provide either --batch-manifest OR both --tbprofiler-dir and --qc-json.")
+        with args.qc_json.open("r", encoding="utf-8") as fh:
+            qc_summary = json.load(fh)
+        qc_thresholds = qc_summary.get("thresholds", {})
+        qc_map = {s["sample_id"]: s for s in qc_summary.get("samples", [])}
+        tb_jsons = {}
+        for jp in sorted(args.tbprofiler_dir.glob("*.results.json")):
+            sid = jp.name.removesuffix(".results.json")
+            with jp.open("r", encoding="utf-8") as fh:
+                tb_jsons[sid] = json.load(fh)
+        # Derive S/R/U calls from TB-Profiler JSONs for U-handling transparency
+        for sid, tb_data in tb_jsons.items():
+            scalls: dict[str, str] = {}
+            for drug in PRIMARY_DRUGS:
+                vinfo = extract_drug_variants(tb_data, drug)
+                if vinfo["dr_variants"]:
+                    scalls[drug] = "R"
+                elif any("Uncertain" in (v.get("confidence") or "") for v in vinfo["other_variants"]):
+                    scalls[drug] = "U"
+                else:
+                    scalls[drug] = "S"
+            calls_by_sample[sid] = scalls
+        input_mode = "tbprofiler_json"
 
     primary_metrics, primary_discordant, excl_summary = evaluate_cohort(
         phenotypes, tb_jsons, qc_map, PRIMARY_DRUGS, exclude_qc_fail=True
@@ -514,6 +690,12 @@ def main() -> None:
     all_metrics, all_discordant, _ = evaluate_cohort(
         phenotypes, tb_jsons, qc_map, PRIMARY_DRUGS, exclude_qc_fail=False
     )
+    u_excluded_metrics = evaluate_u_call_sensitivity(
+        phenotypes, calls_by_sample, qc_map, PRIMARY_DRUGS
+    )
+
+    for drug in PRIMARY_DRUGS:
+        primary_metrics[drug]["n_geno_u_mapped_to_s"] = u_excluded_metrics[drug]["n_geno_u_excluded"]
 
     # Write per-drug metrics TSV (primary QC-passing cohort)
     metrics_tsv = args.outdir / "validation_metrics.tsv"
@@ -600,12 +782,13 @@ def main() -> None:
                 }
             )
 
-    # Full structured JSON summary (used by Phase 4 HTML report generator)
+    # Full structured JSON summary
     out_json = args.outdir / "validation_summary.json"
     payload = {
         "disclaimer": "Research project only — not a clinical diagnostic tool.",
+        "input_mode": input_mode,
         "exclusion_policy": EXCLUSION_POLICY,
-        "qc_thresholds": qc_summary.get("thresholds", {}),
+        "qc_thresholds": qc_thresholds,
         "exclusions": excl_summary,
         "primary_analysis_qc_pass": {
             "metrics_by_drug": primary_metrics,
@@ -614,6 +797,10 @@ def main() -> None:
         "sensitivity_analysis_all_samples": {
             "metrics_by_drug": all_metrics,
             "discordant_cases": all_discordant,
+        },
+        "sensitivity_analysis_u_excluded": {
+            "policy": "Excludes genotypic 'U' (WHO Group 3 uncertain significance) calls from 2x2 denominators instead of mapping U -> S.",
+            "metrics_by_drug": u_excluded_metrics,
         },
         "limitations": [
             (
@@ -634,16 +821,23 @@ def main() -> None:
                 "quantitative MICs into binary S/R calls; mutations with MICs near the ECOFF "
                 "(notably in embB, disputed rpoB, and gyrA/gyrB) inherently generate borderline discordance."
             ),
+            (
+                "Ternary U-call handling & catalogue version dependence: Primary 2x2 tables map "
+                "WHO Group 3 ('U') calls to predicted S following WHO catalogue convention; "
+                "sensitivity_analysis_u_excluded reports metrics when U calls are excluded. "
+                "Results depend on the pinned catalogue version (who_v3 commit 618cf0ff)."
+            ),
         ],
     }
     with out_json.open("w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=2)
         fh.write("\n")
 
-    print(f"Validation complete. QC passed: {excl_summary['qc_passed_samples']}/{excl_summary['total_cohort_samples']}")
+    print(f"Validation complete ({input_mode}). QC passed: {excl_summary['qc_passed_samples']}/{excl_summary['total_cohort_samples']}")
     print(f"Primary discordant (sample, drug) pairs: {len(primary_discordant)}")
     print(f"Outputs written to: {args.outdir}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

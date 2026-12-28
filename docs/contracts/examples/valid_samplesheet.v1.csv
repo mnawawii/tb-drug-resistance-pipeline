@@ -1,0 +1,4 @@
+sample_id,fastq_1,fastq_2,platform,assay,batch_id,collection_date,pdst_file
+SYN-TB-0001,data/reads/SYN-TB-0001_R1.fastq.gz,data/reads/SYN-TB-0001_R2.fastq.gz,illumina,wgs,BATCH-2026-01,2026-03-15,phenotypes.csv
+S-26-0002-A1,data/reads/S-26-0002-A1_R1.fastq.gz,data/reads/S-26-0002-A1_R2.fastq.gz,illumina,tngs_amplicon,BATCH-2026-01,2026-03,
+SYN-ONT-0003,data/reads/SYN-ONT-0003.fastq.gz,,nanopore,wgs,BATCH-2026-01,,

@@ -1,0 +1,62 @@
+{
+  "disclaimer": "Research use only \u2014 method demonstration on public or synthetic isolates; not an outbreak investigation or validated clinical diagnostic tool.",
+  "sample_ids": [
+    "SYNTH-CLUSTA-01",
+    "SYNTH-CLUSTA-02",
+    "SYNTH-CLUSTA-03",
+    "SYNTH-H37RV-WT",
+    "SYNTH-OUTGRP-01",
+    "SYNTH-OUTGRP-02"
+  ],
+  "core_polymorphic_snp_sites": 101,
+  "matrix": {
+    "SYNTH-CLUSTA-01": {
+      "SYNTH-CLUSTA-01": 0,
+      "SYNTH-CLUSTA-02": 3,
+      "SYNTH-CLUSTA-03": 9,
+      "SYNTH-H37RV-WT": 36,
+      "SYNTH-OUTGRP-01": 67,
+      "SYNTH-OUTGRP-02": 73
+    },
+    "SYNTH-CLUSTA-02": {
+      "SYNTH-CLUSTA-01": 3,
+      "SYNTH-CLUSTA-02": 0,
+      "SYNTH-CLUSTA-03": 12,
+      "SYNTH-H37RV-WT": 39,
+      "SYNTH-OUTGRP-01": 70,
+      "SYNTH-OUTGRP-02": 76
+    },
+    "SYNTH-CLUSTA-03": {
+      "SYNTH-CLUSTA-01": 9,
+      "SYNTH-CLUSTA-02": 12,
+      "SYNTH-CLUSTA-03": 0,
+      "SYNTH-H37RV-WT": 45,
+      "SYNTH-OUTGRP-01": 76,
+      "SYNTH-OUTGRP-02": 82
+    },
+    "SYNTH-H37RV-WT": {
+      "SYNTH-CLUSTA-01": 36,
+      "SYNTH-CLUSTA-02": 39,
+      "SYNTH-CLUSTA-03": 45,
+      "SYNTH-H37RV-WT": 0,
+      "SYNTH-OUTGRP-01": 39,
+      "SYNTH-OUTGRP-02": 45
+    },
+    "SYNTH-OUTGRP-01": {
+      "SYNTH-CLUSTA-01": 67,
+      "SYNTH-CLUSTA-02": 70,
+      "SYNTH-CLUSTA-03": 76,
+      "SYNTH-H37RV-WT": 39,
+      "SYNTH-OUTGRP-01": 0,
+      "SYNTH-OUTGRP-02": 30
+    },
+    "SYNTH-OUTGRP-02": {
+      "SYNTH-CLUSTA-01": 73,
+      "SYNTH-CLUSTA-02": 76,
+      "SYNTH-CLUSTA-03": 82,
+      "SYNTH-H37RV-WT": 45,
+      "SYNTH-OUTGRP-01": 30,
+      "SYNTH-OUTGRP-02": 0
+    }
+  }
+}

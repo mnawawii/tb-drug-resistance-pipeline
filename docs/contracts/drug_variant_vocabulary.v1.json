@@ -1,0 +1,292 @@
+{
+  "schema_version": "1.0.0",
+  "disclaimer": "Research use only — not a validated clinical diagnostic tool. Canonical vocabulary shared across pipelines, reports, LIMS simulation, and dashboard.",
+  "reference_genome": {
+    "name": "Mycobacterium tuberculosis H37Rv",
+    "accession": "NC_000962.3",
+    "length_bp": 4411532
+  },
+  "who_confidence_grades": [
+    {
+      "grade": "Assoc w R",
+      "who_group": 1,
+      "triggers_resistance_call": true,
+      "description": "WHO Group 1: Associated with resistance."
+    },
+    {
+      "grade": "Assoc w R - Interim",
+      "who_group": 2,
+      "triggers_resistance_call": true,
+      "description": "WHO Group 2: Associated with resistance — interim."
+    },
+    {
+      "grade": "Uncertain significance",
+      "who_group": 3,
+      "triggers_resistance_call": false,
+      "description": "WHO Group 3: Uncertain significance (maps to call 'U' in manifest when no Group 1/2 variant is present and no locus dropout)."
+    },
+    {
+      "grade": "Not assoc w R - Interim",
+      "who_group": 4,
+      "triggers_resistance_call": false,
+      "description": "WHO Group 4: Not associated with resistance — interim."
+    },
+    {
+      "grade": "Not assoc w R",
+      "who_group": 5,
+      "triggers_resistance_call": false,
+      "description": "WHO Group 5: Not associated with resistance."
+    },
+    {
+      "grade": "Uncatalogued",
+      "who_group": null,
+      "triggers_resistance_call": false,
+      "description": "Variant observed in a candidate resistance locus but absent from the pinned WHO catalogue."
+    }
+  ],
+  "resistance_call_values": {
+    "S": "Genotypically susceptible (no WHO Group 1/2 resistance variants detected and target loci adequately covered).",
+    "R": "Genotypically resistant (one or more WHO Group 1 or Group 2 resistance-associated variants passing calling thresholds).",
+    "U": "Uncertain / indeterminate (e.g., WHO Group 3 variant without Group 1/2 call, or insufficient locus coverage preventing a confident S call)."
+  },
+  "variant_naming_conventions": {
+    "standard": "HGVS Nomenclature (v20.05+) relative to Mycobacterium tuberculosis H37Rv (NC_000962.3), matching WHO MTB Mutation Catalogue and TB-Profiler output.",
+    "allowed_hgvs_patterns": [
+      "^p\\.[A-Z][a-z]{2}[0-9]+([A-Z][a-z]{2}|\\*|fs|del|ins[A-Za-z]+|dup|ext\\*[0-9]+|_[A-Z][a-z]{2}[0-9]+(del|ins[A-Za-z]+|dup|delins[A-Za-z]+))$",
+      "^c\\.-?[0-9]+([+-][0-9]+)?(_-?[0-9]+([+-][0-9]+)?)?([ACGT]+>[ACGT]+|del[ACGT0-9]*|ins[ACGT]+|dup[ACGT]*|delins[ACGT]+)$",
+      "^n\\.-?[0-9]+(_-?[0-9]+)?([ACGT]+>[ACGT]+|del[ACGT0-9]*|ins[ACGT]+|dup[ACGT]*|delins[ACGT]+)$",
+      "^g\\.[0-9]+(_[0-9]+)?([ACGT]+>[ACGT]+|del[ACGT0-9]*|ins[ACGT]+|dup[ACGT]*|delins[ACGT]+)$",
+      "^large_deletion$"
+    ],
+    "prohibited_examples": [
+      "S450L",
+      "Q497R",
+      "A90V",
+      "rpoB_S450L",
+      "-15C>T"
+    ],
+    "notes": "Machine-readable manifests must store canonical HGVS strings (e.g., p.Ser450Leu, c.-777C>T, n.1401A>G). Single-letter amino-acid shorthand may only be rendered as secondary display labels in human-facing UI."
+  },
+  "drugs": [
+    {
+      "code": "RIF",
+      "name": "rifampicin",
+      "display_name": "Rifampicin",
+      "aliases": ["RMP", "rifampin"],
+      "tbprofiler_name": "rifampicin",
+      "who_group": "First-line",
+      "candidate_genes": ["rpoB", "rpoC", "rpoA"],
+      "cryptic_ecoff_mg_l": 0.5
+    },
+    {
+      "code": "INH",
+      "name": "isoniazid",
+      "display_name": "Isoniazid",
+      "aliases": [],
+      "tbprofiler_name": "isoniazid",
+      "who_group": "First-line",
+      "candidate_genes": ["katG", "inhA", "fabG1", "ahpC", "kasA", "ndh", "furA", "mshA"],
+      "cryptic_ecoff_mg_l": 0.1
+    },
+    {
+      "code": "EMB",
+      "name": "ethambutol",
+      "display_name": "Ethambutol",
+      "aliases": [],
+      "tbprofiler_name": "ethambutol",
+      "who_group": "First-line",
+      "candidate_genes": ["embB", "embA", "embC", "embR", "ubiA", "aftA"],
+      "cryptic_ecoff_mg_l": 4.0
+    },
+    {
+      "code": "PZA",
+      "name": "pyrazinamide",
+      "display_name": "Pyrazinamide",
+      "aliases": [],
+      "tbprofiler_name": "pyrazinamide",
+      "who_group": "First-line",
+      "candidate_genes": ["pncA", "panD", "rpsA"],
+      "cryptic_ecoff_mg_l": null
+    },
+    {
+      "code": "LEV",
+      "name": "levofloxacin",
+      "display_name": "Levofloxacin",
+      "aliases": ["LFX", "LVX"],
+      "tbprofiler_name": "levofloxacin",
+      "who_group": "Group A",
+      "candidate_genes": ["gyrA", "gyrB"],
+      "cryptic_ecoff_mg_l": 1.0
+    },
+    {
+      "code": "MXF",
+      "name": "moxifloxacin",
+      "display_name": "Moxifloxacin",
+      "aliases": ["MFX"],
+      "tbprofiler_name": "moxifloxacin",
+      "who_group": "Group A",
+      "candidate_genes": ["gyrA", "gyrB"],
+      "cryptic_ecoff_mg_l": 1.0
+    },
+    {
+      "code": "BDQ",
+      "name": "bedaquiline",
+      "display_name": "Bedaquiline",
+      "aliases": [],
+      "tbprofiler_name": "bedaquiline",
+      "who_group": "Group A",
+      "candidate_genes": ["Rv0678", "atpE", "pepQ", "Rv1979c"],
+      "cryptic_ecoff_mg_l": 0.25
+    },
+    {
+      "code": "LZD",
+      "name": "linezolid",
+      "display_name": "Linezolid",
+      "aliases": [],
+      "tbprofiler_name": "linezolid",
+      "who_group": "Group A",
+      "candidate_genes": ["rplC", "rrl"],
+      "cryptic_ecoff_mg_l": 1.0
+    },
+    {
+      "code": "CFZ",
+      "name": "clofazimine",
+      "display_name": "Clofazimine",
+      "aliases": [],
+      "tbprofiler_name": "clofazimine",
+      "who_group": "Group B",
+      "candidate_genes": ["Rv0678", "pepQ", "Rv1979c"],
+      "cryptic_ecoff_mg_l": 0.25
+    },
+    {
+      "code": "CYC",
+      "name": "cycloserine",
+      "display_name": "Cycloserine",
+      "aliases": ["CS", "DCS"],
+      "tbprofiler_name": "cycloserine",
+      "who_group": "Group B",
+      "candidate_genes": ["alr", "ald", "cycA"],
+      "cryptic_ecoff_mg_l": null
+    },
+    {
+      "code": "DLM",
+      "name": "delamanid",
+      "display_name": "Delamanid",
+      "aliases": [],
+      "tbprofiler_name": "delamanid",
+      "who_group": "Group C",
+      "candidate_genes": ["ddn", "fgd1", "fbiA", "fbiB", "fbiC", "fbiD"],
+      "cryptic_ecoff_mg_l": 0.12
+    },
+    {
+      "code": "PMD",
+      "name": "pretomanid",
+      "display_name": "Pretomanid",
+      "aliases": ["PA", "Pa"],
+      "tbprofiler_name": "pretomanid",
+      "who_group": "Group C",
+      "candidate_genes": ["ddn", "fgd1", "fbiA", "fbiB", "fbiC", "fbiD"],
+      "cryptic_ecoff_mg_l": null
+    },
+    {
+      "code": "AMI",
+      "name": "amikacin",
+      "display_name": "Amikacin",
+      "aliases": ["AMK"],
+      "tbprofiler_name": "amikacin",
+      "who_group": "Group C",
+      "candidate_genes": ["rrs", "eis", "whiB7", "tlyA", "aftB"],
+      "cryptic_ecoff_mg_l": 1.0
+    },
+    {
+      "code": "STM",
+      "name": "streptomycin",
+      "display_name": "Streptomycin",
+      "aliases": ["STR", "SM"],
+      "tbprofiler_name": "streptomycin",
+      "who_group": "Group C",
+      "candidate_genes": ["rpsL", "rrs", "gid"],
+      "cryptic_ecoff_mg_l": null
+    },
+    {
+      "code": "ETH",
+      "name": "ethionamide",
+      "display_name": "Ethionamide",
+      "aliases": ["ETO"],
+      "tbprofiler_name": "ethionamide",
+      "who_group": "Group C",
+      "candidate_genes": ["ethA", "ethR", "inhA", "fabG1", "mshA"],
+      "cryptic_ecoff_mg_l": 4.0
+    },
+    {
+      "code": "KAN",
+      "name": "kanamycin",
+      "display_name": "Kanamycin",
+      "aliases": ["KM"],
+      "tbprofiler_name": "kanamycin",
+      "who_group": "Other",
+      "candidate_genes": ["rrs", "eis", "whiB7"],
+      "cryptic_ecoff_mg_l": 4.0
+    },
+    {
+      "code": "CAP",
+      "name": "capreomycin",
+      "display_name": "Capreomycin",
+      "aliases": ["CM"],
+      "tbprofiler_name": "capreomycin",
+      "who_group": "Other",
+      "candidate_genes": ["rrs", "tlyA"],
+      "cryptic_ecoff_mg_l": null
+    },
+    {
+      "code": "RFB",
+      "name": "rifabutin",
+      "display_name": "Rifabutin",
+      "aliases": [],
+      "tbprofiler_name": "rifabutin",
+      "who_group": "Other",
+      "candidate_genes": ["rpoB"],
+      "cryptic_ecoff_mg_l": 0.12
+    },
+    {
+      "code": "PAS",
+      "name": "para-aminosalicylic_acid",
+      "display_name": "Para-aminosalicylic acid",
+      "aliases": ["para-aminosalicylic acid"],
+      "tbprofiler_name": "para-aminosalicylic_acid",
+      "who_group": "Group C",
+      "candidate_genes": ["thyA", "thyX", "ribD", "folC"],
+      "cryptic_ecoff_mg_l": null
+    }
+  ],
+  "genes": [
+    { "gene": "rpoB", "locus_tag": "Rv0667", "aliases": [], "associated_drugs": ["RIF", "RFB"] },
+    { "gene": "rpoC", "locus_tag": "Rv0668", "aliases": [], "associated_drugs": ["RIF"] },
+    { "gene": "rpoA", "locus_tag": "Rv3457c", "aliases": [], "associated_drugs": ["RIF"] },
+    { "gene": "katG", "locus_tag": "Rv1908c", "aliases": [], "associated_drugs": ["INH"] },
+    { "gene": "inhA", "locus_tag": "Rv1484", "aliases": [], "associated_drugs": ["INH", "ETH"] },
+    { "gene": "fabG1", "locus_tag": "Rv1483", "aliases": ["mabA"], "associated_drugs": ["INH", "ETH"] },
+    { "gene": "ahpC", "locus_tag": "Rv2428", "aliases": [], "associated_drugs": ["INH"] },
+    { "gene": "embB", "locus_tag": "Rv3795", "aliases": [], "associated_drugs": ["EMB"] },
+    { "gene": "embA", "locus_tag": "Rv3794", "aliases": [], "associated_drugs": ["EMB"] },
+    { "gene": "embC", "locus_tag": "Rv3793", "aliases": [], "associated_drugs": ["EMB"] },
+    { "gene": "pncA", "locus_tag": "Rv2043c", "aliases": [], "associated_drugs": ["PZA"] },
+    { "gene": "gyrA", "locus_tag": "Rv0006", "aliases": [], "associated_drugs": ["LEV", "MXF"] },
+    { "gene": "gyrB", "locus_tag": "Rv0005", "aliases": [], "associated_drugs": ["LEV", "MXF"] },
+    { "gene": "Rv0678", "locus_tag": "Rv0678", "aliases": ["mmpR5"], "associated_drugs": ["BDQ", "CFZ"] },
+    { "gene": "atpE", "locus_tag": "Rv1305", "aliases": [], "associated_drugs": ["BDQ"] },
+    { "gene": "rplC", "locus_tag": "Rv0701", "aliases": [], "associated_drugs": ["LZD"] },
+    { "gene": "rrl", "locus_tag": "MTB000020", "aliases": ["23S_rRNA"], "associated_drugs": ["LZD"] },
+    { "gene": "rrs", "locus_tag": "MTB000019", "aliases": ["16S_rRNA"], "associated_drugs": ["AMI", "KAN", "CAP", "STM"] },
+    { "gene": "eis", "locus_tag": "Rv2416c", "aliases": [], "associated_drugs": ["AMI", "KAN"] },
+    { "gene": "whiB7", "locus_tag": "Rv3197A", "aliases": [], "associated_drugs": ["AMI", "KAN"] },
+    { "gene": "tlyA", "locus_tag": "Rv1694", "aliases": [], "associated_drugs": ["CAP", "AMI"] },
+    { "gene": "rpsL", "locus_tag": "Rv0682", "aliases": [], "associated_drugs": ["STM"] },
+    { "gene": "gid", "locus_tag": "Rv3919c", "aliases": ["gidB"], "associated_drugs": ["STM"] },
+    { "gene": "ethA", "locus_tag": "Rv3854c", "aliases": [], "associated_drugs": ["ETH"] },
+    { "gene": "ddn", "locus_tag": "Rv3547", "aliases": [], "associated_drugs": ["DLM", "PMD"] },
+    { "gene": "fbiA", "locus_tag": "Rv3261", "aliases": [], "associated_drugs": ["DLM", "PMD"] },
+    { "gene": "fbiB", "locus_tag": "Rv3262", "aliases": [], "associated_drugs": ["DLM", "PMD"] },
+    { "gene": "fbiC", "locus_tag": "Rv1173", "aliases": [], "associated_drugs": ["DLM", "PMD"] }
+  ]
+}

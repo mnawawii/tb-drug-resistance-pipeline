@@ -8,68 +8,108 @@
 
 Can a fully containerized, version-pinned whole-genome sequencing (WGS) workflow accurately predict *Mycobacterium tuberculosis* drug resistance across first- and second-line antitubercular drugs compared with quantitative broth microdilution phenotypic drug susceptibility testing (pDST) — and what biological or technical mechanisms plausibly explain remaining genotype–phenotype discordances?
 
-This pipeline processes paired-end Illumina WGS reads from the public **CRyPTIC Consortium** compendium (`n = 30` stratified isolates across 8 global sites) using **Nextflow (DSL2)**, **Docker (BioContainers)**, and **TB-Profiler `7.0.1`** with the pinned **`who_v3`** resistance catalogue (`commit 618cf0ff`), then benchmarks genotypic calls against `HIGH`-quality CRyPTIC pDST across six antibiotics (**rifampicin, isoniazid, ethambutol, levofloxacin, moxifloxacin, and amikacin**).
+This pipeline processes paired-end Illumina WGS reads from the public **CRyPTIC Consortium** compendium (`n = 30` stratified isolates across 8 global sites) using **Nextflow (DSL2)**, **Docker (BioContainers)**, and **TB-Profiler `7.0.1`** with the pinned **`who_v3`** resistance catalogue (`commit 618cf0ff`), then benchmarks genotypic calls against `HIGH`-quality CRyPTIC pDST across six antibiotics (**rifampicin, isoniazid, ethambutol, levofloxacin, moxifloxacin, and amikacin**). It forms the analytical core of the [**Connected TB Genomics Portfolio**](https://github.com/mnawawii/portfolio/blob/main/docs/SERIES_OVERVIEW.md), consuming **Samplesheet v1 CSVs** from `lims-simulation`, reusing pinned modules from `nf-variant-calling v2.0.0`, and emitting **Results Manifest v1 JSON** consumed by manifest-only reports, the LIMS simulation, and the static portfolio dashboard.
 
-## Workflow Architecture
+> **One-command quick start (synthetic H37Rv CI smoke test):** `nextflow run main.nf -profile test,docker`
+
+## Workflow Architecture & Shared Modules
+
+Core preprocessing, validation, and QC aggregation modules (`VALIDATE_SAMPLESHEET`, `PREPROCESS_QC` [`FASTQC`, `FASTP`], and `MULTIQC`, plus `BWA_ALIGN`/`BCFTOOLS_CALL`) are **reused at a pinned version** from [`nf-variant-calling`](https://github.com/mnawawii/nf-variant-calling) (`v2.0.0`, commit `5d3b64e3ccb0`), verified byte-for-byte in CI via [`modules/nf-variant-calling/MODULES_LOCK.json`](modules/nf-variant-calling/MODULES_LOCK.json) and [`scripts/sync_shared_modules.py`](scripts/sync_shared_modules.py).
 
 ```mermaid
 flowchart LR
-    SS["samplesheet.csv<br/>(ENA URLs + MD5)"] --> DL["DOWNLOAD_ENA<br/>(wget + MD5 check)"]
+    subgraph SHARED["Shared Modules (nf-variant-calling v2.0.0 · SHA-256 locked)"]
+        VS["VALIDATE_SAMPLESHEET<br/>(Samplesheet v1 + Pseudonymous IDs)"]
+        FQC["FASTQC<br/>(0.13.0)"]
+        FP["FASTP<br/>(Q20 & adapter trim)"]
+        MQC["MULTIQC<br/>(Aggregated QC)"]
+    end
+
+    SS["samplesheet.v1.csv<br/>(Local paths or ENA URLs + MD5)"] --> VS
+    VS -->|"Remote URIs"| DL["DOWNLOAD_ENA<br/>(wget + MD5 check)"]
+    VS -->|"Local FASTQs"| FQC
+    VS -->|"Local FASTQs"| FP
     TEST["-profile test<br/>(H37Rv rpoB S450L)"] -.-> GEN["GENERATE_TEST_READS<br/>(synthetic PE150)"]
-    DL --> FQC["FASTQC<br/>(Raw read QC)"]
-    DL --> FP["FASTP<br/>(Q20 & adapter trim)"]
+    DL --> FQC
+    DL --> FP
     GEN -.-> FQC
     GEN -.-> FP
-    FP --> TBP["TBPROFILER_PROFILE<br/>(TB-Profiler 7.0.1 + who_v3<br/>+ samtools depth cov10x)"]
+    FP --> QCG["QC_GATE<br/>(H37Rv BWA/samtools depth +<br/>Kraken2 contamination + PASS/WARN/FAIL)"]
+    QCG -->|"PASS / WARN"| TBP["TBPROFILER_PROFILE<br/>(TB-Profiler 7.0.1 + who_v3<br/>retains BAM/BAI & VCF.gz/TBI)"]
+    QCG -->|"FAIL bypasses interpretation"| MAN["BUILD_MANIFESTS<br/>(Per-sample & batch Results Manifest v1<br/>+ in-pipeline schema validation)"]
+    TBP -->|"VCF + JSON"| INT["INTERPRET_RESISTANCE<br/>(Independent WHO v3 VCF re-annotation<br/>+ side-by-side TB-Profiler comparison)"]
+    TBP -->|"BAM + JSON"| HET["DETECT_HETERORESISTANCE<br/>(FreeBayes pooled-continuous 3%–25% AF<br/>exploratory flags; S/R calls unchanged)"]
+    TBP -->|"Retained BAMs"| PHY["PHYLOGENY_CLUSTERING<br/>(Masked core-SNP + IQ-TREE 3.1.4<br/>+ 5/12-SNP single-linkage clusters)"]
     TBP --> COL["TBPROFILER_COLLATE<br/>(Cohort matrix)"]
-    TBP --> EQC["EVALUATE_QC<br/>(Flag depth / mapped / cov10x)"]
-    FP --> EQC
-    FQC --> MQC["MULTIQC<br/>(Aggregated QC)"]
+    TBP --> MAN
+    HET --> MAN
+    PHY --> MAN
+    MAN --> HREP["GENERATE_REPORTS<br/>(Manifest-only sample & batch<br/>WCAG-AA print-to-PDF HTML)"]
+    PHY --> PLT["PLOT_PHYLOGENY<br/>(Annotated tree & SNP heatmap SVGs)"]
+    MAN --> PLT
+    FQC --> MQC
     FP --> MQC
+    QCG --> MQC
     TBP --> MQC
-    TBP --> VAL["validate_predictions.py<br/>(Wilson 95% CIs + Discordances)"]
-    EQC --> VAL
-    PH["phenotypes.csv<br/>(CRyPTIC HIGH pDST)"] --> VAL
-    VAL --> REP["generate_report.py<br/>(HTML Report + SVG Figures)"]
+    MAN --> VAL["VALIDATE_PDST / run_validation_and_figures.py<br/>(Wilson 95% CIs, U-call sensitivity & Discordances)"]
+    PH["phenotypes.csv (--pdst_file)<br/>(CRyPTIC HIGH pDST)"] --> VAL
+    VAL --> REP["generate_report.py<br/>(HTML Report + Reproducible SVG Figures)"]
 ```
+
+## Shared Data Contracts
+
+Canonical v1 contracts (Samplesheet v1, Per-Sample & Batch Results Manifest v1, and Drug & Variant Vocabulary v1) live in [`docs/contracts/`](docs/contracts/README.md). Every pipeline run emits validated JSON manifests under `results/manifests/samples/<sample_id>.manifest.v1.json` and `results/manifests/batch_<batch_id>.manifest.v1.json` (failing the run if any manifest violates the schema).
 
 ## Pinned Containers & Database
 
-| Component | Version / Pin | Container / Source |
+| Component | Version / Pin | Digest-Pinned Container / Source |
 | :--- | :--- | :--- |
-| FastQC | `0.13.0` | `quay.io/biocontainers/fastqc:0.13.0--hdfd78af_0` |
-| fastp | `1.4.0` | `quay.io/biocontainers/fastp:1.4.0--h43da1c4_0` |
-| TB-Profiler | `7.0.1` | `quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0` |
+| FastQC *(shared)* | `0.13.0` | `quay.io/biocontainers/fastqc:0.13.0--hdfd78af_0@sha256:edb831dc...` |
+| fastp *(shared)* | `1.4.0` | `quay.io/biocontainers/fastp:1.4.0--h43da1c4_0@sha256:7dcc9e12...` |
+| Kraken2 | `2.17.2` | `quay.io/biocontainers/kraken2:2.17.2--pl5321h3be2455_0@sha256:db5d772d...` |
+| TB-Profiler | `7.0.1` | `quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0@sha256:ea8f659a...` |
 | TB-Profiler Resistance DB | `who_v3` (commit `618cf0ff`, `2026-03-11`) | Bundled inside `tb-profiler:7.0.1--pyhdfd78af_0`, programmatically asserted at runtime |
-| MultiQC | `1.35` | `quay.io/biocontainers/multiqc:1.35--pyhdfd78af_2` |
+| IQ-TREE | `3.1.4` | `quay.io/biocontainers/iqtree:3.1.4--h8471819_0@sha256:6e5792be...` |
+| MultiQC *(shared)* | `1.35` | `quay.io/biocontainers/multiqc:1.35--pyhdfd78af_2@sha256:ceace1ca...` |
+| Shared Modules | `nf-variant-calling v2.0.0` (`5d3b64e3ccb0`) | `modules/nf-variant-calling/MODULES_LOCK.json` |
 
-### WGS Quality Control Thresholds (`nextflow.config`)
+### Formal WGS Quality Control Gate (`nextflow.config`)
 
-- **`min_mean_depth = 30.0` (median genome depth ≥ 30×)**: Ensures reliable SNP/indel calling and sensitivity to heteroresistant subpopulations (~10% AF ≥ 3 reads) across GC-rich *M. tuberculosis* resistance loci (`rpoB`, `katG`, `embB`, `gyrA`, `rrs`).
-- **`min_pct_mapped = 90.0` (≥ 90% trimmed reads mapped to H37Rv)**: Flags non-tuberculous mycobacteria (NTM), bacterial/host contamination, or poor libraries.
-- **`min_genome_cov_10x = 95.0` (≥ 95% of the 4.41 Mb H37Rv genome covered at ≥ 10×)**: Guards against GC-bias locus dropout causing false-negative calls.
+The pre-interpretation `QC_GATE` subworkflow evaluates every sample into **`PASS`**, **`WARN`** (flagged, continues to interpretation), or **`FAIL`** (blocks TB-Profiler interpretation while retaining the sample in the batch manifest):
+
+- **`min_mean_depth = 30.0` (`warn_mean_depth = 40.0`)**: Minimum median genome/target depth (×) required for reliable SNP/indel calling and heteroresistance sensitivity.
+- **`min_pct_mapped = 90.0` (`warn_pct_mapped = 95.0`)**: Minimum percentage of trimmed reads mapped to H37Rv.
+- **`min_genome_cov_10x = 95.0` (`warn_genome_cov_10x = 97.0`)**: Minimum percentage of the 4.41 Mb H37Rv genome covered at ≥ 10× depth, guarding against GC-bias locus dropout.
+- **`max_contamination_pct = 5.0` (`warn_contamination_pct = 2.0`)**: Maximum percentage of non-MTBC reads classified by Kraken2. Fetch a local Standard-8 database with `bash scripts/fetch_kraken2_db.sh` and pass `--kraken2_db <dir>` (in `-profile test`, a tiny deterministic MTB+decoy database is built on the fly inside `work/`).
 
 ## Quickstart
 
 ### Prerequisites
-- **Nextflow** `>= 22.10.0` (Java 17+)
-- **Docker**
+- **Nextflow** `>= 22.10.0` (CI pinned to `26.10.9`, Java 21)
+- **Docker** or **Singularity**
+- **nf-test** `0.9.5` (for Nextflow module/pipeline tests)
 - **Python 3.10+** (standard library only — zero external Python dependencies)
 
-### 1. Clone and Run Fast CI Smoke Test (`-profile test,docker`)
+### 1. Clone, Check Contracts/Shared Modules & Run Fast CI Smoke Test (`-profile test,docker`)
 
 Synthesizes targeted H37Rv paired-end reads containing a planted canonical `rpoB p.Ser450Leu` mutation inside `work/` (no FASTQ files are stored in Git), runs all pipeline stages, and finishes in ~1–2 minutes:
 
 ```bash
 git clone https://github.com/mnawawii/tb-drug-resistance-pipeline.git
 cd tb-drug-resistance-pipeline
+python3 scripts/sync_shared_modules.py --check
+python3 docs/contracts/validate_contracts.py self-check
 python3 -m unittest discover -s tests -v
+nextflow run main.nf --help
+nf-test test --profile docker
 nextflow run main.nf -profile test,docker
 ```
 
-### 2. Run on the Public 30-Sample CRyPTIC Cohort
+All CLI parameters are documented in [`nextflow_schema.json`](nextflow_schema.json).
 
-Test one real ENA isolate first, then run all 30 isolates using `-resume`:
+### 2. Run on the Public 30-Sample CRyPTIC Cohort (Samplesheet v1)
+
+Test one real ENA isolate first, then run all 30 isolates using `-resume` (accepts both local FASTQs and ENA URLs via [`samplesheet.v1.csv`](samplesheet.v1.csv)):
 
 ```bash
 # Process 1 isolate first (verifies ENA download, MD5 check, and full WGS profiling)
@@ -79,25 +119,68 @@ nextflow run main.nf -profile docker --limit 1
 nextflow run main.nf -profile docker -resume
 ```
 
-### 3. Run Validation & Generate HTML Report
+### 3. Independent Resistance Interpretation & One-Command pDST Validation
+
+Each QC-passing sample retains its coordinate-sorted BAM/BAI (`results/aligned/`) and bgzipped/tabix-indexed VCF (`results/variants/`). The `INTERPRET_RESISTANCE` step (`scripts/reannotate_vcf_who.py`) independently translates raw VCF coordinates against the pinned H37Rv FASTA/GFF and `who_v3/mutations.json` (recording the catalogue SHA-256) and emits a side-by-side comparison against TB-Profiler (`results/interpretation/<sample_id>.interpretation_comparison.{tsv,json}`).
+
+You can run pDST validation either **inside Nextflow** (pass `--pdst_file phenotypes.csv`) or **standalone in one command** from a batch Results Manifest v1 (or verify baseline reproducibility and SVG figure byte-parity):
 
 ```bash
-python3 scripts/validate_predictions.py \
-  --phenotypes phenotypes.csv \
-  --tbprofiler-dir results/tbprofiler \
-  --qc-json results/qc/qc_summary.json \
-  --outdir results/validation
+# Verify committed 30-isolate CRyPTIC baseline (155/174 concordance, 19 discordant pairs) & SVG figure parity
+python3 scripts/run_validation_and_figures.py --verify-baseline
 
-python3 scripts/generate_report.py \
-  --phenotypes phenotypes.csv \
-  --provenance data/provenance.json \
-  --qc-json results/qc/qc_summary.json \
-  --qc-tsv results/qc/qc_summary.tsv \
-  --validation-json results/validation/validation_summary.json \
-  --validation-dir results/validation \
-  --tbprofiler-dir results/tbprofiler \
-  --outdir report
+# Run manifest-driven validation + reproducible SVG figures & HTML report in one command
+python3 scripts/run_validation_and_figures.py \
+  --batch-manifest results/manifests/batch_BATCH-DEFAULT.manifest.v1.json \
+  --pdst-file phenotypes.csv \
+  --outdir results/validation_report
 ```
+
+See [`docs/validation_methodology.md`](docs/validation_methodology.md) for the calling/interpretation boundary, ternary `U` (WHO Group 3) sensitivity policy, and statistical limitations.
+
+### 4. Exploratory Heteroresistance Screening & Detection-Limit Benchmark
+
+`DETECT_HETERORESISTANCE` (`freebayes --pooled-continuous` over `who_v3/genes.bed` + `scripts/detect_heteroresistance.py`) screens QC-passing BAMs for WHO Group 1/2 resistance variants in the configurable minority window (`3% ≤ AF < 25%`, `depth ≥ 30×`, `alt ≥ 3`, `SAF ≥ 1` & `SAR ≥ 1`) and populates `heteroresistance_flags` in Results Manifest v1 **without** altering primary `S`/`R`/`U` calls.
+
+```bash
+# Re-run the 15-condition synthetic spike-in detection-limit benchmark in Docker (0%, 2%, 5%, 9.2%, 10%, 20% AF)
+python3 scripts/benchmark_heteroresistance.py
+
+# Summarize exploratory heteroresistance linkage across the 19 committed CRyPTIC discordant pairs
+python3 scripts/analyze_heteroresistance_discordance.py
+```
+
+See [`docs/heteroresistance_methodology.md`](docs/heteroresistance_methodology.md) and [`docs/baselines/heteroresistance_spikein_benchmark.tsv`](docs/baselines/heteroresistance_spikein_benchmark.tsv) for empirical detection limits (5% AF reliably detected at `≥ 100×` depth, rejected at `50×` and on single-strand artifacts) and honest exploratory framing.
+
+### 5. Masked Core-SNP Phylogeny & Transmission Clusters (Method Demonstration)
+
+When `≥ 2` QC-passing samples are present, `PHYLOGENY_CLUSTERING` masks repetitive H37Rv loci (`who_v3/mask.bed`, `2,300` intervals) and canonical WHO v3 resistance loci (`who_v3/genes.bed`, `--mask_dr_genes true`), builds a pairwise core-SNP distance matrix, assigns deterministic single-linkage clusters at configurable thresholds (default `12` and `5` SNPs), infers an ML tree with digest-pinned **IQ-TREE `3.1.4`** (`-m GTR+G -fconst`), records cluster metadata in Results Manifest v1, and renders static annotated SVGs (`results/phylogeny/figures/`):
+
+```bash
+# Run the self-contained 6-isolate synthetic multi-lineage & 5/12-SNP cluster cohort in Docker
+nextflow run main.nf -profile phylo_test,docker
+```
+
+> **Non-Outbreak Disclaimer:** The 30-isolate CRyPTIC cohort spans 8 global laboratories and is **not an outbreak dataset**; clusters are demonstrations of method and do not prove direct transmission. See [`docs/phylogeny_methodology.md`](docs/phylogeny_methodology.md) and synthetic demo outputs in [`docs/baselines/phylo_demo/`](docs/baselines/phylo_demo/).
+
+### 6. Manifest-Only Sample & Batch Reports (WGS + Synthetic tNGS)
+
+`GENERATE_REPORTS` (`scripts/generate_manifest_reports.py`) reads **only** schema-validated Results Manifest v1 JSONs and emits self-contained, WCAG 2.1 AA high-contrast, `@media print` PDF-ready HTML reports for every sample (`results/reports/samples/<sample_id>.report.html`) and the full batch (`results/reports/batch_<batch_id>.report.html`).
+
+```bash
+# Regenerate unified reports directly from a WGS or synthetic tNGS batch manifest
+python3 scripts/generate_manifest_reports.py \
+  --batch-manifest examples/tngs/batch_SYNTHETIC-TNGS-01.manifest.v1.json \
+  --outdir examples/tngs/reports
+
+# Run WCAG 2.1 AA contrast, semantic heading, non-color-only badge & print CSS checks
+python3 scripts/check_report_accessibility.py examples/tngs/reports/batch_SYNTHETIC-TNGS-01.report.html examples/tngs/reports/samples/*.report.html
+
+# Scan repository for accidental PII, private clinical IDs, or raw sequencing files
+python3 scripts/scan_private_data.py
+```
+
+For laboratories running targeted amplicon sequencing (e.g., Deeplex Myc-TB + MiSeq i100 Plus in R Markdown), see [`docs/tngs_schema_mapping.md`](docs/tngs_schema_mapping.md) and the public synthetic R Markdown template in [`reports/tngs_rmarkdown/tb_tngs_manifest_report.Rmd`](reports/tngs_rmarkdown/tb_tngs_manifest_report.Rmd). All real clinical/RC3ID data remains strictly private.
 
 ## Public Data Sources (Accessed `2026-12-26`)
 
@@ -130,6 +213,7 @@ python3 scripts/generate_report.py \
 1. **Small, resistance-enriched sample set (`n = 29` evaluated)**: Stratified enrichment for MDR/RR/pre-XDR/XDR isolates means **PPV and NPV do not reflect real-world clinical prevalence**, and 95% Wilson confidence intervals are wide (particularly for drugs with fewer resistant samples such as LEV, MXF, and AMI).
 2. **CRyPTIC–WHO catalogue data overlap**: Public CRyPTIC Consortium isolates contributed substantially to training the WHO *M. tuberculosis* mutation catalogues (`v1`/`v2`/`v3`) embedded in TB-Profiler (`who_v3`). Sensitivity and specificity observed here may therefore be optimistic relative to an independent prospective clinical cohort.
 3. **Phenotypic reference & pre-analytical variability**: Binary ECOFF cutoffs compress continuous MIC distributions, creating expected discordance for low-level resistance variants straddling the ECOFF, while rare culture–WGS sample swaps can disproportionately impact small-cohort summary metrics.
+4. **Ternary `U`-call handling & catalogue version dependence**: Primary binary 2×2 tables follow WHO convention by mapping WHO Group 3 (`U`, uncertain significance) calls to predicted `S` (`sensitivity_analysis_u_excluded` reports metrics excluding `U` calls). Re-running under a different catalogue release (e.g., WHO v2 vs v3) changes drug-grade assignments; see [`docs/validation_methodology.md`](docs/validation_methodology.md).
 
 ## Citations
 
@@ -140,6 +224,7 @@ python3 scripts/generate_report.py \
 5. Di Tommaso P, Chatzou M, Floden EW, Barja PP, Palumbo E, Notredame C (2017). *Nextflow enables reproducible computational workflows*. **Nature Biotechnology**, 35(4): 316–319. https://doi.org/10.1038/nbt.3820
 6. Wilson EB (1927). *Probable inference, the law of succession, and statistical inference*. **Journal of the American Statistical Association**, 22(158): 209–212. https://doi.org/10.1080/01621459.1927.10502953
 
-## License
+## Software Citation & License
 
-Released under the [MIT License](LICENSE).
+- **Citation:** Machine-readable metadata is provided in [`CITATION.cff`](CITATION.cff).
+- **License:** Released under the [MIT License](LICENSE).
