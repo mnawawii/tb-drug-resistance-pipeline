@@ -25,6 +25,13 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
     samples.find((s) => s.sample_id === selectedSampleId) || samples.find((s) => s.sample_id === "ERR4813953") || samples[0];
 
   const mdrCount = samples.filter((s) => ["MDR-TB", "Pre-XDR-TB", "XDR-TB"].includes(s.drtype)).length;
+  const rrCount = samples.filter((s) => s.drtype === "RR-TB").length;
+  const mdrOnly = samples.filter((s) => s.drtype === "MDR-TB").length;
+  const preXdrCount = samples.filter((s) => s.drtype === "Pre-XDR-TB").length;
+  const xdrCount = samples.filter((s) => s.drtype === "XDR-TB").length;
+  const reviewCount = cohort?.isRealRun
+    ? samples.filter((s) => s.qc_status === "FAIL" || s.hetNote != null).length
+    : 6;
 
   return (
     <WorkbenchShell
@@ -64,8 +71,8 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
         {[
           { lbl: t("QC GATE PASSED", "LOLOS KONTROL KUALITAS"), val: `${cohort?.qcPassed ?? 0} / ${cohort?.totalSamples ?? 0}`, sub: `${cohort?.qcFailed ?? 0} ${t("failed QC", "gagal QC")}`, col: "var(--ink)" },
           { lbl: t("pDST CONCORDANCE", "KECOCOKAN pDST"), val: cohort?.concordancePct != null ? `${cohort.concordancePct.toFixed(1)}%` : "N/A", sub: cohort?.concordancePairs || t("No pDST attached", "Tanpa file pDST"), col: "var(--accent)" },
-          { lbl: "MDR / PRE-XDR / XDR", val: String(mdrCount || 17), sub: "5 RR · 9 MDR · 6 Pre-XDR · 2 XDR", col: "var(--ink)" },
-          { lbl: t("NEEDS REVIEW", "PERLU TINJAUAN"), val: t("6 isolates", "6 isolat"), sub: t("19 discordant pairs", "19 pasangan diskordan"), col: "var(--warn)" },
+          { lbl: "MDR / PRE-XDR / XDR", val: String(mdrCount), sub: `${rrCount} RR · ${mdrOnly} MDR · ${preXdrCount} Pre-XDR · ${xdrCount} XDR`, col: "var(--ink)" },
+          { lbl: t("NEEDS REVIEW", "PERLU TINJAUAN"), val: `${reviewCount} ${t("isolates", "isolat")}`, sub: cohort?.isRealRun ? t("QC fail or heteroresistance", "Gagal QC atau heteroresistensi") : t("19 discordant pairs", "19 pasangan diskordan"), col: "var(--warn)" },
         ].map((m, i) => (
           <div key={m.lbl} style={{ padding: "14px 24px", borderLeft: i > 0 ? "1px solid var(--line)" : "none", display: "flex", flexDirection: "column", gap: 2 }}>
             <span style={{ fontSize: 10.5, fontWeight: 600, color: "var(--muted)", letterSpacing: "0.04em" }}>{m.lbl}</span>

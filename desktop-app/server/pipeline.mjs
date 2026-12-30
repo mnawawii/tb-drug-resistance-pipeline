@@ -168,7 +168,9 @@ export function startPipelineRun(opts, broadcast) {
       args.push("--run_phylogeny", "false");
     }
     if (opts.assay === "tngs" || opts.strictQc === false) {
-      args.push("--qc_depth_metric", "target", "--min_mean_depth", "5", "--min_genome_cov_10x", "0", "--min_pct_mapped", "0");
+      // Deeplex / tNGS amplifies ~10% of who_v3/genes.bed (~16 kb / 133 kb), so target_median_depth is 0.0
+      // even when target_mean_depth is >600x; set min_mean_depth=0 and gate on mapped reads instead.
+      args.push("--qc_depth_metric", "target", "--min_mean_depth", "0", "--min_genome_cov_10x", "0", "--min_pct_mapped", "50");
     }
     args.push("-resume");
   }
