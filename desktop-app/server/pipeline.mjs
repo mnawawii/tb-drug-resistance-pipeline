@@ -159,7 +159,7 @@ export function startPipelineRun(opts, broadcast) {
     if (opts.samples && opts.samples.length > 0) {
       const staged = stageSafeFastqPaths(outDir, opts.samples);
       const ssPath = path.join(outDir, "samplesheet.v1.csv");
-      const assay = opts.assay === "tngs" ? "tngs" : "wgs";
+      const assay = opts.assay === "tngs" ? "tngs_amplicon" : "wgs";
       fs.writeFileSync(ssPath, buildSamplesheetCsv(runId, staged, assay));
       args.push("--input", toPosixOrWslPath(ssPath));
     }
