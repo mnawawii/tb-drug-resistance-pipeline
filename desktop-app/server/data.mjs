@@ -56,6 +56,89 @@ function emptyDrugs(fillVal) {
   return Object.fromEntries(ALL_DRUGS.map((d) => [d, fillVal]));
 }
 
+const MTBC_SPECIES_RE = /^Mycobacterium (tuberculosis|bovis|africanum|microti|canettii|caprae|pinnipedii|mungi|orygis)/i;
+
+function parseKraken2ReportFile(reportPath, metrics = {}) {
+  const hasFile = reportPath && fs.existsSync(reportPath);
+  const methodIsKraken = metrics.contamination_method === "kraken2";
+  if (!hasFile && !methodIsKraken) return null;
+
+  let mtbcPct = null;
+  let unclassifiedPct = 0;
+  let unclassifiedReads = 0;
+  const speciesRows = [];
+
+  if (hasFile) {
+    const raw = fs.readFileSync(reportPath, "utf8");
+    for (const line of raw.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const parts = line.split("\t");
+      if (parts.length < 6) continue;
+      const pct = Number(parts[0].trim());
+      const cladeReads = Number(parts[1].trim());
+      const rank = parts[3].trim();
+      const taxid = parts[4].trim();
+      const name = parts[5].trim();
+      if (Number.isNaN(pct) || Number.isNaN(cladeReads)) continue;
+
+      if (rank === "U" || taxid === "0") {
+        unclassifiedPct = pct;
+        unclassifiedReads = cladeReads;
+      } else if (taxid === "77643") {
+        mtbcPct = pct;
+      } else if (taxid === "1773" && mtbcPct == null) {
+        mtbcPct = pct;
+      }
+
+      if (rank === "S" && cladeReads > 0) {
+        let category = "Contaminant";
+        if (taxid === "1773" || MTBC_SPECIES_RE.test(name)) {
+          category = "Target (MTBC)";
+        } else if (/^Mycobacterium\b/i.test(name)) {
+          category = "Non-MTBC (NTM)";
+        } else if (taxid === "9606" || /^Homo sapiens/i.test(name)) {
+          category = "Host DNA";
+        }
+        speciesRows.push({ name, taxid, reads: cladeReads, pct, category });
+      }
+    }
+  }
+
+  speciesRows.sort((a, b) => b.reads - a.reads);
+  const topSpecies = speciesRows.slice(0, 5);
+  if (unclassifiedReads > 0 && topSpecies.length < 5) {
+    topSpecies.push({
+      name: "Unclassified",
+      taxid: "0",
+      reads: unclassifiedReads,
+      pct: unclassifiedPct,
+      category: "Unclassified",
+    });
+  }
+
+  const nonMtbcPct =
+    metrics.contamination_estimate_pct != null && methodIsKraken
+      ? Number(metrics.contamination_estimate_pct)
+      : mtbcPct != null
+        ? Math.max(0, Number((100 - mtbcPct - unclassifiedPct).toFixed(2)))
+        : 0;
+
+  const finalMtbcPct =
+    mtbcPct != null ? mtbcPct : Math.max(0, Number((100 - nonMtbcPct - unclassifiedPct).toFixed(2)));
+
+  const ntmDetected = speciesRows.some((r) => r.category === "Non-MTBC (NTM)" && r.pct >= 0.5);
+  const status = nonMtbcPct > 5 ? "FAIL" : nonMtbcPct >= 2 ? "WARN" : "PASS";
+
+  return {
+    mtbcPct: Number(finalMtbcPct.toFixed(2)),
+    nonMtbcPct: Number(nonMtbcPct.toFixed(2)),
+    unclassifiedPct: Number(unclassifiedPct.toFixed(2)),
+    status,
+    ntmDetected,
+    topSpecies,
+  };
+}
+
 /**
  * Parses a real Results Manifest v1 batch JSON from ~/.local/share/tb-guard/runs/<runId>/results/manifests/
  */
@@ -130,6 +213,9 @@ export function loadRunCohortData(runId) {
         ? s.lineage
         : s.lineage?.sub_lineage || s.lineage?.main_lineage || "—";
 
+    const krakenReportPath = path.join(runDir, "results", "qc", "kraken2", `${s.sample_id}.kraken2.report.txt`);
+    const kraken2 = parseKraken2ReportFile(krakenReportPath, metrics);
+
     return {
       sample_id: s.sample_id,
       qc_status: qcStatus,
@@ -142,6 +228,7 @@ export function loadRunCohortData(runId) {
       drugs,
       variants,
       hetNote,
+      kraken2,
       discordances: [],
     };
   });

@@ -127,6 +127,20 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
                 <span style={{ color: "#666", width: 120 }}>{t("Mapped Reads", "Terpetakan")}</span><span>:</span>
                 <span className="mono">{sample.pct_mapped.toFixed(2)}%</span>
               </div>
+              {sample.kraken2 && (
+                <>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <span style={{ color: "#666", width: 120 }}>Kraken2 Screen</span><span>:</span>
+                    <strong className="mono" style={{ color: sample.kraken2.status === "FAIL" ? "#991b1b" : sample.kraken2.status === "WARN" ? "#92400e" : "#111" }}>
+                      {sample.kraken2.nonMtbcPct.toFixed(2)}% non-MTBC ({sample.kraken2.status})
+                    </strong>
+                  </div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <span style={{ color: "#666", width: 120 }}>MTBC Reads</span><span>:</span>
+                    <span className="mono">{sample.kraken2.mtbcPct.toFixed(2)}%</span>
+                  </div>
+                </>
+              )}
             </div>
 
             <div>
@@ -193,8 +207,72 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
               </table>
             </div>
 
+            {sample.kraken2 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <h2 style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>
+                  {t("2. Taxonomic & Contamination Screening (Kraken2)", "2. Skrining Taksonomi & Kontaminasi (Kraken2)")}
+                </h2>
+                <div className="mono" style={{ fontSize: 11, color: "#333" }}>
+                  {t("Summary", "Ringkasan")}: MTBC {sample.kraken2.mtbcPct.toFixed(2)}% · Non-MTBC{" "}
+                  <strong style={{ color: sample.kraken2.status === "FAIL" ? "#991b1b" : sample.kraken2.status === "WARN" ? "#92400e" : "#111" }}>
+                    {sample.kraken2.nonMtbcPct.toFixed(2)}% ({sample.kraken2.status})
+                  </strong>{" "}
+                  · Unclassified {sample.kraken2.unclassifiedPct.toFixed(2)}%
+                </div>
+                {sample.kraken2.topSpecies.length > 0 && (
+                  <table className="booktabs">
+                    <thead>
+                      <tr>
+                        <th>{t("Organism / Taxon", "Organisme / Takson")}</th>
+                        <th>TaxID</th>
+                        <th style={{ textAlign: "right" }}>Reads</th>
+                        <th style={{ textAlign: "right" }}>{t("Proportion", "Proporsi")}</th>
+                        <th>{t("Category", "Kategori")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sample.kraken2.topSpecies.map((sp) => (
+                        <tr key={`${sp.taxid}-${sp.name}`}>
+                          <td style={{ fontStyle: sp.category === "Unclassified" ? "normal" : "italic", color: "#111" }}>{sp.name}</td>
+                          <td className="mono" style={{ fontSize: 10.5, color: "#666" }}>{sp.taxid}</td>
+                          <td className="mono" style={{ textAlign: "right" }}>{sp.reads.toLocaleString("en-US")}</td>
+                          <td className="mono" style={{ textAlign: "right" }}>{sp.pct.toFixed(2)}%</td>
+                          <td style={{ fontWeight: sp.category === "Non-MTBC (NTM)" ? 600 : 400, color: sp.category === "Non-MTBC (NTM)" ? "#92400e" : "#333" }}>
+                            {sp.category}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                <p style={{ margin: 0, fontSize: 11.5, color: sample.kraken2.status !== "PASS" || sample.kraken2.ntmDetected ? "#92400e" : "#444", lineHeight: 1.55 }}>
+                  {sample.kraken2.status === "FAIL"
+                    ? t(
+                        "* High non-MTBC contamination (>5.0%) detected by Kraken2; resistance interpretation is blocked by the QC Gate.",
+                        "* Kontaminasi non-MTBC tinggi (>5.0%) terdeteksi oleh Kraken2; interpretasi resistensi diblokir oleh Gerbang QC."
+                      )
+                    : sample.kraken2.ntmDetected
+                      ? t(
+                          "* Non-Tuberculous Mycobacteria (NTM) signal detected (≥0.5% reads); verify culture purity and review resistance calls carefully.",
+                          "* Sinyal Non-Tuberculous Mycobacteria (NTM) terdeteksi (≥0.5% read); periksa kemurnian kultur dan tinjau hasil resistensi dengan cermat."
+                        )
+                      : sample.kraken2.status === "WARN"
+                        ? t(
+                            "* Elevated non-MTBC contamination (2.0%–5.0%) flagged as WARN; review minority variant calls carefully.",
+                            "* Kontaminasi non-MTBC meningkat (2.0%–5.0%) ditandai WARN; tinjau panggilan varian minor dengan cermat."
+                          )
+                        : t(
+                            "* No elevated non-MTBC contamination detected (<2.0% WARN / <5.0% FAIL thresholds).",
+                            "* Tidak terdeteksi kontaminasi non-MTBC berlebih (ambang <2.0% WARN / <5.0% FAIL)."
+                          )}
+                </p>
+              </div>
+            )}
+
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <h2 style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>{t("2. Analysis Notes", "2. Catatan Analisis")}</h2>
+              <h2 style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>
+                {sample.kraken2 ? t("3. Analysis Notes", "3. Catatan Analisis") : t("2. Analysis Notes", "2. Catatan Analisis")}
+              </h2>
               {sample.hetNote ? (
                 <p style={{ margin: 0, fontSize: 12, color: "#333", lineHeight: 1.65 }}>
                   * {t(`Heteroresistance (${sample.hetNote.drug})`, `Heteroresistensi (${sample.hetNote.drug})`)}: {sample.hetNote.detail}
@@ -216,9 +294,11 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <h2 style={{ margin: "0 0 4px", fontSize: 13, fontWeight: 700 }}>{t("3. References & Provenance", "3. Referensi & Provenance")}</h2>
+              <h2 style={{ margin: "0 0 4px", fontSize: 13, fontWeight: 700 }}>
+                {sample.kraken2 ? t("4. References & Provenance", "4. Referensi & Provenance") : t("3. References & Provenance", "3. Referensi & Provenance")}
+              </h2>
               <div className="mono" style={{ fontSize: 11, color: "#444" }}>
-                TB-Profiler 7.0.1 · WHO v3 (commit 618cf0ff) · {t("Independent VCF re-annotation: 100% concordant", "Anotasi VCF independen: Cocok 100%")}
+                TB-Profiler 7.0.1 · WHO v3 (commit 618cf0ff){sample.kraken2 ? " · Kraken2 2.17.2 (Standard-8)" : ""} · {t("Independent VCF re-annotation: 100% concordant", "Anotasi VCF independen: Cocok 100%")}
               </div>
               <div className="mono" style={{ fontSize: 11, color: "#666" }}>
                 {t("Generated directly from schema-validated Results Manifest v1 JSON.", "Disusun otomatis dari Results Manifest v1 JSON tanpa penyuntingan manual.")}

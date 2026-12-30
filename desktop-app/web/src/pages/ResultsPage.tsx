@@ -206,6 +206,27 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
                 </div>
               )}
 
+              {active.kraken2 && (
+                <div className={`left-callout ${active.kraken2.status !== "PASS" || active.kraken2.ntmDetected ? "warn" : ""}`}>
+                  <strong style={{ fontSize: 13, display: "block", marginBottom: 4 }}>
+                    {t("Kraken2 Taxonomic Screening", "Skrining Taksonomi Kraken2")} · {active.kraken2.status}
+                  </strong>
+                  <p className="mono" style={{ margin: "0 0 6px", fontSize: 11.5, color: "var(--body)" }}>
+                    MTBC {active.kraken2.mtbcPct.toFixed(1)}% · Non-MTBC {active.kraken2.nonMtbcPct.toFixed(2)}% · Uncl. {active.kraken2.unclassifiedPct.toFixed(1)}%
+                  </p>
+                  {active.kraken2.topSpecies.length > 0 && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                      {active.kraken2.topSpecies.slice(0, 3).map((sp) => (
+                        <div key={`${sp.taxid}-${sp.name}`} style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "var(--muted)" }}>
+                          <span style={{ fontStyle: sp.category === "Unclassified" ? "normal" : "italic" }}>{sp.name}</span>
+                          <span className="mono">{sp.pct.toFixed(1)}%</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div>
                 <span style={{ fontSize: 11, fontWeight: 600, color: "var(--subtle)", letterSpacing: "0.05em", display: "block", marginBottom: 8 }}>
                   {t(`WHO v3 RESISTANCE VARIANTS (${active.variants.length})`, `VARIAN RESISTENSI WHO v3 (${active.variants.length})`)}

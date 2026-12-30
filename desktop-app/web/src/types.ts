@@ -36,6 +36,23 @@ export type DrugCode =
   | "STM"
   | "ETH";
 
+export interface Kraken2SpeciesRow {
+  name: string;
+  taxid: string;
+  reads: number;
+  pct: number;
+  category: "Target (MTBC)" | "Non-MTBC (NTM)" | "Host DNA" | "Contaminant" | "Unclassified";
+}
+
+export interface Kraken2Summary {
+  mtbcPct: number;
+  nonMtbcPct: number;
+  unclassifiedPct: number;
+  status: "PASS" | "WARN" | "FAIL";
+  ntmDetected: boolean;
+  topSpecies: Kraken2SpeciesRow[];
+}
+
 export interface SampleRecord {
   sample_id: string;
   qc_status: string;
@@ -48,6 +65,7 @@ export interface SampleRecord {
   drugs: Record<DrugCode, string>;
   variants: { gene: string; change: string; drug: string; af: string; depth: string }[];
   hetNote: { drug: string; variant: string; af: string; depth: string; detail: string } | null;
+  kraken2?: Kraken2Summary | null;
   discordances: Record<string, string>[];
 }
 
