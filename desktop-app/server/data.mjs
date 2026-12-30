@@ -81,20 +81,21 @@ export function loadRunCohortData(runId) {
     const variants = [];
     if (!isFail && Array.isArray(s.resistance)) {
       for (const r of s.resistance) {
-        const code = DRUG_NAME_TO_CODE[r.drug] || DRUG_NAME_TO_CODE[String(r.drug || "").toLowerCase()];
+        const rawDrug = r.drug_code || r.drug || r.drug_name || "";
+        const code = DRUG_NAME_TO_CODE[rawDrug] || DRUG_NAME_TO_CODE[String(rawDrug).toLowerCase()];
         if (code && r.call) {
           drugs[code] = r.call;
         }
-        if (Array.isArray(r.variants)) {
-          for (const v of r.variants) {
-            variants.push({
-              gene: v.gene || "—",
-              change: v.change || v.hgvs || "—",
-              drug: code || r.drug || "—",
-              af: v.freq != null ? `${(Number(v.freq) * 100).toFixed(1)}%` : "—",
-              depth: v.depth != null ? `${v.depth}×` : "—",
-            });
-          }
+        const supVars = Array.isArray(r.supporting_variants) ? r.supporting_variants : Array.isArray(r.variants) ? r.variants : [];
+        for (const v of supVars) {
+          const afVal = v.allele_frequency ?? v.freq;
+          variants.push({
+            gene: v.gene || "—",
+            change: v.hgvs || v.change || v.nucleotide_change || "—",
+            drug: code || rawDrug || "—",
+            af: afVal != null ? `${(Number(afVal) * 100).toFixed(1)}%` : "—",
+            depth: v.depth != null ? `${v.depth}×` : "—",
+          });
         }
       }
     }
@@ -102,7 +103,8 @@ export function loadRunCohortData(runId) {
     const hetFlags = Array.isArray(s.heteroresistance_flags) ? s.heteroresistance_flags : [];
     if (!isFail && hetFlags.length > 0) {
       for (const hf of hetFlags) {
-        const code = DRUG_NAME_TO_CODE[hf.drug] || DRUG_NAME_TO_CODE[String(hf.drug || "").toLowerCase()];
+        const rawDrug = hf.drug_code || hf.drug || "";
+        const code = DRUG_NAME_TO_CODE[rawDrug] || DRUG_NAME_TO_CODE[String(rawDrug).toLowerCase()];
         if (code && drugs[code] === "S") drugs[code] = "S*";
       }
     }
@@ -110,11 +112,11 @@ export function loadRunCohortData(runId) {
     const hetNote =
       hetFlags.length > 0
         ? {
-            drug: hetFlags[0].drug || "—",
-            variant: `${hetFlags[0].gene || ""} ${hetFlags[0].change || ""}`.trim(),
-            af: hetFlags[0].af != null ? `${(Number(hetFlags[0].af) * 100).toFixed(2)}%` : "—",
+            drug: hetFlags[0].drug_code || hetFlags[0].drug || "—",
+            variant: `${hetFlags[0].gene || ""} ${hetFlags[0].hgvs || hetFlags[0].change || ""}`.trim(),
+            af: (hetFlags[0].allele_frequency ?? hetFlags[0].af) != null ? `${(Number(hetFlags[0].allele_frequency ?? hetFlags[0].af) * 100).toFixed(1)}%` : "—",
             depth: hetFlags[0].depth != null ? `${hetFlags[0].depth}×` : "—",
-            detail: `Exploratory minority variant (${hetFlags[0].gene || ""} ${hetFlags[0].change || ""}) flagged in the 3%–25% AF window. Primary S/R calls remain unchanged.`,
+            detail: `${hetFlags[0].gene || ""} ${hetFlags[0].hgvs || hetFlags[0].change || ""} (${(hetFlags[0].allele_frequency ?? hetFlags[0].af) != null ? `${(Number(hetFlags[0].allele_frequency ?? hetFlags[0].af) * 100).toFixed(1)}% AF` : "—"}, ${hetFlags[0].depth != null ? `${hetFlags[0].depth}×` : "—"}) — ${hetFlags[0].note || "Sub-threshold minority resistance variant; does not alter primary call."}`,
           }
         : null;
 

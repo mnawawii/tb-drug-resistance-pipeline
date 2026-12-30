@@ -117,7 +117,7 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
                   <tr key={s.sample_id} className={`clickable ${isSel ? "selected" : ""}`} onClick={() => onSelectSample(s.sample_id)}>
                     <td className="mono" style={{ fontWeight: isSel ? 700 : 600, color: isSel ? "var(--accent)" : "var(--ink)" }}>{s.sample_id}</td>
                     <td style={{ color: s.qc_status === "FAIL" ? "var(--err)" : "var(--body)" }}>{s.drtype}</td>
-                    <td className="mono" style={{ fontSize: 11, fontWeight: 700, color: s.qc_status === "PASS" ? "var(--ok)" : "var(--err)" }}>{s.qc_status}</td>
+                    <td className="mono" style={{ fontSize: 11, fontWeight: 700, color: s.qc_status === "PASS" ? "var(--ok)" : s.qc_status === "WARN" ? "var(--warn)" : "var(--err)" }}>{s.qc_status}</td>
                     {DRUG_KEYS.map((d) => {
                       const val = s.drugs[d];
                       const cls = val === "R" ? "R" : val === "S" ? "S" : val === "S*" ? "HET" : "NONE";
@@ -165,8 +165,8 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
                 </div>
                 <div>
                   <span style={{ fontSize: 10, fontWeight: 600, color: "var(--subtle)", display: "block" }}>{t("QC STATUS", "STATUS QC")}</span>
-                  <strong className="mono" style={{ fontSize: 15, color: active.qc_status === "PASS" ? "var(--ok)" : "var(--err)" }}>
-                    {active.qc_status === "PASS" ? t("PASS", "LOLOS") : t("FAIL", "GAGAL")}
+                  <strong className="mono" style={{ fontSize: 15, color: active.qc_status === "PASS" ? "var(--ok)" : active.qc_status === "WARN" ? "var(--warn)" : "var(--err)" }}>
+                    {active.qc_status === "PASS" ? t("PASS", "LOLOS") : active.qc_status === "WARN" ? "WARN" : t("FAIL", "GAGAL")}
                   </strong>
                 </div>
               </div>
