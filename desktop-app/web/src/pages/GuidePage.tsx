@@ -44,6 +44,16 @@ export const GuidePage: React.FC<Props> = ({
     setTimeout(() => setBusy(null), 2000);
   };
 
+  const handleInstallKraken2 = async () => {
+    onClearSetupLogs();
+    setBusy("kraken2");
+    await api.installKraken2();
+    setTimeout(() => {
+      onRefreshEnv();
+      setBusy(null);
+    }, 3000);
+  };
+
   const toc = [
     { id: "workflow" as const, label: t("Quick Workflow", "Alur Kerja Singkat") },
     { id: "install" as const, label: t("Tools & Environment Setup", "Instalasi & Komponen Tools") },
@@ -280,8 +290,8 @@ export const GuidePage: React.FC<Props> = ({
                         </div>
                         <p style={{ margin: 0, fontSize: 13, color: "var(--body)", lineHeight: 1.55, maxWidth: 520 }}>
                           {t(
-                            "Pulls pinned images for FastQC 0.13, fastp 1.4, TB-Profiler 7.0.1 + WHO v3 (618cf0ff), IQ-TREE 3.1.4, and MultiQC 1.35.",
-                            "Menarik image resmi FastQC 0.13, fastp 1.4, TB-Profiler 7.0.1 + katalog WHO v3 (618cf0ff), IQ-TREE 3.1.4, dan MultiQC 1.35."
+                            "Pulls pinned images for FastQC 0.13, fastp 1.4, Kraken2 2.17.2, TB-Profiler 7.0.1 + WHO v3 (618cf0ff), IQ-TREE 3.1.4, and MultiQC 1.35.",
+                            "Menarik image resmi FastQC 0.13, fastp 1.4, Kraken2 2.17.2, TB-Profiler 7.0.1 + katalog WHO v3 (618cf0ff), IQ-TREE 3.1.4, dan MultiQC 1.35."
                           )}
                         </p>
                       </div>
@@ -295,6 +305,34 @@ export const GuidePage: React.FC<Props> = ({
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 20, padding: "16px 0", borderTop: "1px solid var(--line-soft)", alignItems: "flex-start" }}>
                     <div style={{ display: "flex", gap: 20 }}>
                       <span className="mono" style={{ fontSize: 20, fontWeight: 700, color: "var(--subtle)", width: 34 }}>04</span>
+                      <div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 4 }}>
+                          <strong style={{ fontSize: 15 }}>
+                            {t("Kraken2 Contamination Database (Optional, ~8 GB)", "Database Kontaminasi Kraken2 (Opsional, ~8 GB)")}
+                          </strong>
+                          <StatusDot
+                            label={env?.kraken2.ok ? t("Installed", "Terpasang") : t("Optional · Not installed", "Opsional · Belum terpasang")}
+                            color={env?.kraken2.ok ? "var(--ok)" : "var(--subtle)"}
+                            textColor={env?.kraken2.ok ? "var(--ok)" : "var(--muted)"}
+                          />
+                        </div>
+                        <p style={{ margin: 0, fontSize: 13, color: "var(--body)", lineHeight: 1.55, maxWidth: 520 }}>
+                          {t(
+                            "Downloads Kraken2 Standard-8 DB into ~/.local/share/tb-guard/kraken2_db for taxonomic contamination screening. Completely optional — you can enable or disable it per run in New Analysis.",
+                            "Mengunduh Kraken2 Standard-8 DB ke ~/.local/share/tb-guard/kraken2_db untuk skrining kontaminasi taksonomi. Sepenuhnya opsional — dapat diaktifkan atau dinonaktifkan per analisis di halaman Analisis Baru."
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <button className="btn btn-outline btn-sm" disabled={busy === "kraken2"} onClick={handleInstallKraken2}>
+                      <Icon name="download" size={13} />
+                      <span>{busy === "kraken2" ? t("Downloading...", "Mengunduh...") : env?.kraken2.ok ? t("Re-verify DB", "Cek Ulang DB") : t("Download DB", "Unduh DB")}</span>
+                    </button>
+                  </div>
+
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 20, padding: "16px 0", borderTop: "1px solid var(--line-soft)", alignItems: "flex-start" }}>
+                    <div style={{ display: "flex", gap: 20 }}>
+                      <span className="mono" style={{ fontSize: 20, fontWeight: 700, color: "var(--subtle)", width: 34 }}>05</span>
                       <div>
                         <strong style={{ fontSize: 15, display: "block", marginBottom: 4 }}>
                           {t("Quick Environment Verification (~2 min)", "Verifikasi Cepat Lingkungan (~2 menit)")}

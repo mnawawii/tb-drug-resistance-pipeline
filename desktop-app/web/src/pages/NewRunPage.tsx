@@ -20,6 +20,8 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
   const [localSamples, setLocalSamples] = useState<{ sample_id: string; fastq_1: string; fastq_2: string }[]>([]);
   const [assay, setAssay] = useState<"wgs" | "tngs">("wgs");
   const [strictQc, setStrictQc] = useState(true);
+  const [useKraken2, setUseKraken2] = useState(false);
+  const [kraken2DbPath, setKraken2DbPath] = useState("");
   const [hetScreen, setHetScreen] = useState(true);
   const [runPhylo, setRunPhylo] = useState(true);
   const [usePdst, setUsePdst] = useState(true);
@@ -235,6 +237,7 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, display: "flex", flexDirection: "column", gap: 14 }}>
               {[
                 { label: t("Strict WGS Quality Gate", "Gerbang Kualitas WGS Ketat"), desc: t("Automatically excludes samples <30× depth or <95% 10× coverage.", "Otomatis menyaring sampel <30× kedalaman atau <95% cakupan 10×."), val: strictQc, set: setStrictQc },
+                { label: t("Kraken2 Contamination Screening (Optional)", "Skrining Kontaminasi Kraken2 (Opsional)"), desc: env?.kraken2.ok ? t("Uses local Kraken2 DB to flag non-MTBC contamination in QC Gate.", "Memakai DB Kraken2 lokal untuk menandai kontaminasi non-MTBC di QC Gate.") : t("Requires local Kraken2 DB (~8 GB, install in User Guide → Tools Setup or set path below).", "Membutuhkan DB Kraken2 lokal (~8 GB, unduh di Panduan → Instalasi Tools atau isi path di bawah)."), val: useKraken2, set: setUseKraken2 },
                 { label: t("Heteroresistance Screening (3%–25%)", "Skrining Heteroresistensi (3%–25%)"), desc: t("Flags minority subpopulations without altering primary S/R calls.", "Menandai sub-populasi minor tanpa mengubah hasil S/R utama."), val: hetScreen, set: setHetScreen },
                 { label: t("Core-SNP Phylogeny & Clusters", "Pohon Filogenetik Core-SNP"), desc: t("Runs IQ-TREE ML phylogeny and 5/12-SNP single-linkage clusters.", "Analisis IQ-TREE dan pengelompokan klaster 5 & 12 SNP."), val: runPhylo, set: setRunPhylo },
                 { label: t("pDST Validation (phenotypes.csv)", "Validasi Kultur pDST (phenotypes.csv)"), desc: t("Computes sensitivity & specificity with Wilson 95% confidence intervals.", "Hitung sensitivitas & spesifisitas dengan Wilson 95% CI."), val: usePdst, set: setUsePdst },
@@ -247,12 +250,26 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
                   </div>
                 </label>
               ))}
+              {useKraken2 && (
+                <label style={{ display: "flex", flexDirection: "column", gap: 5, paddingLeft: 24 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--body)" }}>
+                    {t("Kraken2 DB Folder (leave blank for default)", "Folder DB Kraken2 (kosongkan untuk default)")}
+                  </span>
+                  <input
+                    value={kraken2DbPath}
+                    onChange={(e) => setKraken2DbPath(e.target.value)}
+                    placeholder={env?.kraken2.path || "~/.local/share/tb-guard/kraken2_db"}
+                    className="mono"
+                    style={{ padding: "7px 10px", borderRadius: 6, border: "1px solid var(--line-strong)", fontSize: 11.5, background: "#fff" }}
+                  />
+                </label>
+              )}
             </div>
           </div>
 
           <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, display: "flex", flexDirection: "column", gap: 12 }}>
             <code className="mono" style={{ fontSize: 11, color: "var(--muted)", wordBreak: "break-all" }}>
-              nextflow run main.nf -profile {env?.container.engine || "docker"} --batch_id {batchId} -resume
+              nextflow run main.nf -profile {env?.container.engine || "docker"} --batch_id {batchId}{useKraken2 ? ` --kraken2_db ${kraken2DbPath.trim() || env?.kraken2.path || "~/.local/share/tb-guard/kraken2_db"}` : ""} -resume
             </code>
             <button
               className="btn btn-primary"
@@ -265,6 +282,8 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
                   samples: localSamples,
                   assay,
                   strictQc,
+                  useKraken2,
+                  kraken2DbPath: kraken2DbPath.trim(),
                   runPhylogeny: runPhylo,
                 })
               }

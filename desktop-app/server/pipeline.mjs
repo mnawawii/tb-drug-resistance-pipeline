@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { getActivePipelineDir, getAugmentedEnv, IS_WIN, RUNS_DIR, ensureAppDirs, toPosixOrWslPath } from "./env.mjs";
+import { getActivePipelineDir, getAugmentedEnv, IS_WIN, KRAKEN2_DB_DIR, RUNS_DIR, ensureAppDirs, toPosixOrWslPath } from "./env.mjs";
 
 const activeRuns = new Map();
 
@@ -171,6 +171,12 @@ export function startPipelineRun(opts, broadcast) {
       // Deeplex / tNGS amplifies ~10% of who_v3/genes.bed (~16 kb / 133 kb), so target_median_depth is 0.0
       // even when target_mean_depth is >600x; set min_mean_depth=0 and gate on mapped reads instead.
       args.push("--qc_depth_metric", "target", "--min_mean_depth", "0", "--min_genome_cov_10x", "0", "--min_pct_mapped", "50");
+    }
+    if (opts.useKraken2 === true) {
+      const dbPath = (opts.kraken2DbPath || "").trim() || KRAKEN2_DB_DIR;
+      if (fs.existsSync(path.join(dbPath, "hash.k2d"))) {
+        args.push("--kraken2_db", toPosixOrWslPath(dbPath));
+      }
     }
     args.push("-resume");
   }

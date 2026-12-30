@@ -13,6 +13,8 @@ export const APP_HOME = path.join(os.homedir(), ".local", "share", "tb-guard");
 export const BIN_DIR = path.join(APP_HOME, "bin");
 export const PIPELINE_DIR = path.join(APP_HOME, "pipeline");
 export const RUNS_DIR = path.join(APP_HOME, "runs");
+export const KRAKEN2_DB_DIR = path.join(APP_HOME, "kraken2_db");
+export const KRAKEN2_DB_URL = "https://genome-idx.s3.amazonaws.com/kraken/k2_standard_08gb_20240605.tar.gz";
 export const REPO_URL = "https://github.com/mnawawii/tb-drug-resistance-pipeline.git";
 
 // Parent repository root when running from tb-drug-resistance-pipeline/desktop-app
@@ -174,10 +176,39 @@ export function installNextflowAndPipeline(onLog, onDone) {
 const BIOCONTAINER_IMAGES = [
   "quay.io/biocontainers/fastqc:0.13.0--hdfd78af_0",
   "quay.io/biocontainers/fastp:1.4.0--h43da1c4_0",
+  "quay.io/biocontainers/kraken2:2.17.2--pl5321h3be2455_0",
   "quay.io/biocontainers/tb-profiler:7.0.1--pyhdfd78af_0",
   "quay.io/biocontainers/iqtree:3.1.4--h8471819_0",
   "quay.io/biocontainers/multiqc:1.35--pyhdfd78af_2",
 ];
+
+export function installKraken2Db(onLog, onDone) {
+  ensureAppDirs();
+  const targetDir = IS_WIN ? toPosixOrWslPath(KRAKEN2_DB_DIR) : KRAKEN2_DB_DIR;
+  const script = [
+    `set -e`,
+    `mkdir -p "${targetDir}"`,
+    `if [ -f "${targetDir}/hash.k2d" ]; then`,
+    `  echo "Kraken2 Standard-8 database is already installed at ${targetDir}."`,
+    `  exit 0`,
+    `fi`,
+    `echo "[1/2] Downloading Kraken2 Standard-8 DB (~8 GB) into ${targetDir} ..."`,
+    `curl -L --progress-bar "${KRAKEN2_DB_URL}" -o "${targetDir}/k2_standard_08gb.tar.gz"`,
+    `echo "[2/2] Extracting database archive ..."`,
+    `tar -xzf "${targetDir}/k2_standard_08gb.tar.gz" -C "${targetDir}"`,
+    `rm -f "${targetDir}/k2_standard_08gb.tar.gz"`,
+    `echo "DONE: Kraken2 Standard-8 database is ready."`,
+  ].join("\n");
+
+  const child = IS_WIN
+    ? spawn("wsl", ["-e", "bash", "-lc", script], { env: getAugmentedEnv() })
+    : spawn("bash", ["-c", script], { env: getAugmentedEnv() });
+
+  child.stdout.on("data", (d) => onLog(d.toString()));
+  child.stderr.on("data", (d) => onLog(d.toString()));
+  child.on("error", (err) => onDone(false, `Failed to start Kraken2 DB download: ${err.message}`));
+  child.on("close", (code) => onDone(code === 0, code === 0 ? "Kraken2 DB ready" : `Failed (exit ${code})`));
+}
 
 export function pullBioContainers(engine = "docker", onLog, onDone) {
   let idx = 0;

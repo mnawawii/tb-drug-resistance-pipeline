@@ -2,7 +2,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkEnvironment, installNextflowAndPipeline, pullBioContainers } from "./env.mjs";
+import { checkEnvironment, installNextflowAndPipeline, pullBioContainers, installKraken2Db } from "./env.mjs";
 import { loadCrypticCohortData, loadRunCohortData } from "./data.mjs";
 import { scanFastqFolder, listRuns, getRunDetail, startPipelineRun, stopPipelineRun, serializeRun } from "./pipeline.mjs";
 
@@ -104,6 +104,14 @@ export function createTbGuardServer(webDistDir = WEB_DIST) {
         body.engine || "docker",
         (line) => broadcast({ type: "setup_log", target: "containers", line }),
         (ok, message) => broadcast({ type: "setup_done", target: "containers", ok, message })
+      );
+      return sendJson(res, 202, { started: true });
+    }
+
+    if (pathname === "/api/setup/kraken2" && req.method === "POST") {
+      installKraken2Db(
+        (line) => broadcast({ type: "setup_log", target: "kraken2", line }),
+        (ok, message) => broadcast({ type: "setup_done", target: "kraken2", ok, message })
       );
       return sendJson(res, 202, { started: true });
     }

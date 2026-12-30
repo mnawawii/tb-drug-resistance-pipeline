@@ -23,6 +23,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ engine }),
     }),
+  installKraken2: () => jsonFetch<{ started: boolean }>("/api/setup/kraken2", { method: "POST" }),
   startRun: (payload: Record<string, unknown>) =>
     jsonFetch<{ run: LiveRun }>("/api/runs/start", {
       method: "POST",
