@@ -48,28 +48,51 @@ export function buildSamplesheetCsv(batchId, samples) {
 }
 
 export function listRuns() {
+  ensureAppDirs();
   const baseRuns = [
     {
-      id: "CRYPTIC-COHORT-30",
-      batchId: "CRYPTIC-COHORT-30",
+      id: "CRYPTIC-BENCHMARK-30",
+      batchId: "CRYPTIC-BENCHMARK-30",
       sampleCount: 30,
-      qcSummary: "29 lolos, 1 gagal QC",
-      resultSummary: "89.1% cocok pDST",
+      qcSummary: "29 PASS, 1 FAIL",
+      resultSummary: "89.1% pDST concordance (benchmark)",
       status: "completed",
-      duration: "18m 42d",
+      duration: "18m 42s",
       source: "benchmark",
     },
-    {
-      id: "SYNTH-H37RV-TEST",
-      batchId: "SYNTH-H37RV-TEST",
-      sampleCount: 3,
-      qcSummary: "2 lolos, 1 gagal QC",
-      resultSummary: "rpoB S450L terdeteksi",
-      status: "completed",
-      duration: "1m 54d",
-      source: "smoke_test",
-    },
   ];
+
+  // Scan persisted real runs from ~/.local/share/tb-guard/runs/
+  const diskRuns = [];
+  if (fs.existsSync(RUNS_DIR)) {
+    const dirs = fs.readdirSync(RUNS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory());
+    for (const d of dirs) {
+      if (activeRuns.has(d.name)) continue;
+      const manifestsDir = path.join(RUNS_DIR, d.name, "results", "manifests");
+      if (!fs.existsSync(manifestsDir)) continue;
+      const batchFile = fs.readdirSync(manifestsDir).find((f) => f.startsWith("batch_") && f.endsWith(".manifest.v1.json"));
+      if (!batchFile) continue;
+      try {
+        const m = JSON.parse(fs.readFileSync(path.join(manifestsDir, batchFile), "utf8"));
+        const s = m.summary || {};
+        const passed = (s.qc_pass ?? 0) + (s.qc_warn ?? 0);
+        const failed = s.qc_fail ?? 0;
+        diskRuns.push({
+          id: d.name,
+          batchId: m.batch_id || d.name,
+          sampleCount: s.total_samples ?? (m.samples?.length || 0),
+          qcSummary: `${passed} PASS, ${failed} FAIL`,
+          resultSummary: passed > 0 ? "Manifest v1 ready" : "All samples failed WGS QC Gate",
+          status: "completed",
+          duration: "Saved",
+          source: "disk",
+        });
+      } catch {
+        // ignore unreadable manifest
+      }
+    }
+  }
+
   const live = Array.from(activeRuns.values()).map((r) => ({
     id: r.id,
     batchId: r.batchId,
@@ -80,7 +103,7 @@ export function listRuns() {
     duration: formatElapsed(r.startedAt, r.endedAt),
     source: "live",
   }));
-  return [...live, ...baseRuns];
+  return [...live, ...diskRuns, ...baseRuns];
 }
 
 function formatElapsed(start, end) {
@@ -115,6 +138,9 @@ export function startPipelineRun(opts, broadcast) {
     }
     if (opts.pdstFile) args.push("--pdst_file", toPosixOrWslPath(opts.pdstFile));
     if (opts.runPhylogeny === false) args.push("--run_phylogeny", "false");
+    if (opts.strictQc === false) {
+      args.push("--qc_depth_metric", "target", "--min_mean_depth", "5", "--min_genome_cov_10x", "0", "--min_pct_mapped", "0");
+    }
     args.push("-resume");
   }
   args.push("--outdir", toPosixOrWslPath(path.join(outDir, "results")), "--batch_id", runId);
@@ -139,7 +165,11 @@ export function startPipelineRun(opts, broadcast) {
   activeRuns.set(runId, runState);
 
   const pushLog = (line) => {
-    const clean = line.trim();
+    // Strip ANSI & OSC terminal hyperlink escape sequences for clean log output
+    const clean = line
+      .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
+      .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "")
+      .trim();
     if (!clean) return;
     runState.logs.push(clean);
     if (runState.logs.length > 200) runState.logs.shift();

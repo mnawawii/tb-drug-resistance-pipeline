@@ -246,7 +246,11 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <span style={{ color: "#666", width: 135 }}>{t("pDST Concordance", "Kecocokan pDST")}</span><span>:</span>
-                <strong>{cohort.concordancePairs} ({cohort.concordancePct.toFixed(1)}%)</strong>
+                <strong>
+                  {cohort.concordancePct != null
+                    ? `${cohort.concordancePairs} (${cohort.concordancePct.toFixed(1)}%)`
+                    : cohort.concordancePairs || "N/A"}
+                </strong>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <span style={{ color: "#666", width: 135 }}>{t("Catalogue", "Katalog Referensi")}</span><span>:</span>

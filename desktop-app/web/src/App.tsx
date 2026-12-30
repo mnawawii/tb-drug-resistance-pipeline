@@ -19,6 +19,18 @@ export const App: React.FC = () => {
   const [setupLogs, setSetupLogs] = useState<string[]>([]);
   const [selectedSampleId, setSelectedSampleId] = useState("ERR4813953");
 
+  const loadBatch = useCallback((batchId?: string) => {
+    api
+      .getCohort(batchId)
+      .then((data) => {
+        setCohort(data);
+        if (data.samples.length > 0) {
+          setSelectedSampleId(data.samples[0].sample_id);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const refreshEnv = useCallback(() => {
     api.getEnv().then(setEnv).catch(() => {});
   }, []);
@@ -30,7 +42,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     refreshEnv();
     refreshRuns();
-    api.getCohort().then(setCohort).catch(() => {});
+    loadBatch();
 
     const ev = new EventSource("/api/events");
     ev.onmessage = (e) => {
@@ -44,13 +56,21 @@ export const App: React.FC = () => {
         } else if (msg.type === "run_update" && msg.run) {
           setActiveRun(msg.run);
           refreshRuns();
+          if (msg.run.status === "completed") {
+            loadBatch(msg.run.batchId);
+          }
         }
       } catch {
         // ignore parse errors
       }
     };
     return () => ev.close();
-  }, [refreshEnv, refreshRuns]);
+  }, [refreshEnv, refreshRuns, loadBatch]);
+
+  const handleOpenRun = (batchId: string, isRunning: boolean) => {
+    loadBatch(batchId);
+    setPage(isRunning ? "monitor" : "results");
+  };
 
   const handleLaunchRun = async (payload: Record<string, unknown>) => {
     const res = await api.startRun(payload);
@@ -80,13 +100,13 @@ export const App: React.FC = () => {
     );
   }
   if (page === "home") {
-    return <HomePage env={env} runs={runs} onNavigate={setPage} onRunSmokeTest={handleRunSmokeTest} />;
+    return <HomePage env={env} runs={runs} onNavigate={setPage} onOpenRun={handleOpenRun} onRunSmokeTest={handleRunSmokeTest} />;
   }
   if (page === "new") {
     return <NewRunPage env={env} cohort={cohort} onNavigate={setPage} onLaunchRun={handleLaunchRun} />;
   }
   if (page === "monitor") {
-    return <MonitorPage env={env} activeRun={activeRun} onNavigate={setPage} />;
+    return <MonitorPage env={env} activeRun={activeRun} cohort={cohort} onNavigate={setPage} />;
   }
   if (page === "results") {
     return (

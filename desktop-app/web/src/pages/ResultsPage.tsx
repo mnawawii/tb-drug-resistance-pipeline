@@ -62,8 +62,8 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
     >
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", borderBottom: "1px solid var(--line)", background: "#fff", flexShrink: 0 }}>
         {[
-          { lbl: t("QC GATE PASSED", "LOLOS KONTROL KUALITAS"), val: `${cohort?.qcPassed ?? 29} / ${cohort?.totalSamples ?? 30}`, sub: t(`${cohort?.qcFailed ?? 1} failed: ERR2184327`, `${cohort?.qcFailed ?? 1} gagal: ERR2184327`), col: "var(--ink)" },
-          { lbl: t("pDST CONCORDANCE", "KECOCOKAN pDST"), val: `${(cohort?.concordancePct ?? 89.1).toFixed(1)}%`, sub: t(`${cohort?.concordancePairs ?? "155 / 174"} drug pairs`, `${cohort?.concordancePairs ?? "155 / 174"} uji obat`), col: "var(--accent)" },
+          { lbl: t("QC GATE PASSED", "LOLOS KONTROL KUALITAS"), val: `${cohort?.qcPassed ?? 0} / ${cohort?.totalSamples ?? 0}`, sub: `${cohort?.qcFailed ?? 0} ${t("failed QC", "gagal QC")}`, col: "var(--ink)" },
+          { lbl: t("pDST CONCORDANCE", "KECOCOKAN pDST"), val: cohort?.concordancePct != null ? `${cohort.concordancePct.toFixed(1)}%` : "N/A", sub: cohort?.concordancePairs || t("No pDST attached", "Tanpa file pDST"), col: "var(--accent)" },
           { lbl: "MDR / PRE-XDR / XDR", val: String(mdrCount || 17), sub: "5 RR · 9 MDR · 6 Pre-XDR · 2 XDR", col: "var(--ink)" },
           { lbl: t("NEEDS REVIEW", "PERLU TINJAUAN"), val: t("6 isolates", "6 isolat"), sub: t("19 discordant pairs", "19 pasangan diskordan"), col: "var(--warn)" },
         ].map((m, i) => (
@@ -163,6 +163,23 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
                   </strong>
                 </div>
               </div>
+
+              {active.qc_status === "FAIL" && (
+                <div className="left-callout warn">
+                  <strong style={{ fontSize: 13, display: "block", marginBottom: 4, color: "var(--err)" }}>
+                    {t("QC Gate Failed — Resistance Profiling Bypassed", "Gagal Gerbang QC — Profil Resistensi Dilewati")}
+                  </strong>
+                  <p className="mono" style={{ margin: "0 0 6px", fontSize: 11.5, color: "var(--err)" }}>
+                    {active.qc_flags}
+                  </p>
+                  <p style={{ margin: 0, fontSize: 12.5, color: "var(--body)", lineHeight: 1.55 }}>
+                    {t(
+                      "Strict WGS thresholds require ≥30× depth, ≥90% mapped reads, and ≥95% genome ≥10× breadth. If this sample is targeted sequencing (tNGS/amplicon) or low-depth data, uncheck 'Strict WGS Quality Gate' in New Analysis and re-run.",
+                      "Ambang ketat WGS membutuhkan kedalaman ≥30×, read terpetakan ≥90%, dan cakupan genom ≥10× sebesar ≥95%. Jika sampel ini berasal dari sekuensing target (tNGS/amplikon) atau kedalaman rendah, hapus centang 'Gerbang Kualitas WGS Ketat' di Analisis Baru lalu jalankan ulang."
+                    )}
+                  </p>
+                </div>
+              )}
 
               {active.hetNote && (
                 <div className="left-callout warn">

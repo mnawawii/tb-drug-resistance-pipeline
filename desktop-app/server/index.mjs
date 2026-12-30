@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkEnvironment, installNextflowAndPipeline, pullBioContainers } from "./env.mjs";
-import { loadCrypticCohortData } from "./data.mjs";
+import { loadCrypticCohortData, loadRunCohortData } from "./data.mjs";
 import { scanFastqFolder, listRuns, getRunDetail, startPipelineRun, stopPipelineRun, serializeRun } from "./pipeline.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -114,7 +114,9 @@ export function createTbGuardServer(webDistDir = WEB_DIST) {
     }
 
     if (pathname === "/api/cohort" && req.method === "GET") {
-      return sendJson(res, 200, loadCrypticCohortData());
+      const runId = url.searchParams.get("runId");
+      const data = runId ? loadRunCohortData(runId) : loadCrypticCohortData();
+      return sendJson(res, data ? 200 : 404, data || { error: "Run manifest not found" });
     }
 
     if (pathname === "/api/runs" && req.method === "GET") {

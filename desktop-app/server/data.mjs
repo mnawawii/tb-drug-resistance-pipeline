@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getActivePipelineDir } from "./env.mjs";
+import { getActivePipelineDir, RUNS_DIR } from "./env.mjs";
 
 function parseTsv(filePath) {
   if (!fs.existsSync(filePath)) return [];
@@ -34,6 +34,127 @@ function parseCsv(filePath) {
   });
 }
 
+const DRUG_NAME_TO_CODE = {
+  rifampicin: "RIF",
+  isoniazid: "INH",
+  ethambutol: "EMB",
+  levofloxacin: "LEV",
+  moxifloxacin: "MXF",
+  amikacin: "AMI",
+  RIF: "RIF",
+  INH: "INH",
+  EMB: "EMB",
+  LEV: "LEV",
+  MXF: "MXF",
+  AMI: "AMI",
+};
+
+/**
+ * Parses a real Results Manifest v1 batch JSON from ~/.local/share/tb-guard/runs/<runId>/results/manifests/
+ */
+export function loadRunCohortData(runId) {
+  if (!runId || runId === "CRYPTIC-BENCHMARK-30") {
+    return loadCrypticCohortData();
+  }
+  const runDir = path.join(RUNS_DIR, runId);
+  const manifestsDir = path.join(runDir, "results", "manifests");
+  if (!fs.existsSync(manifestsDir)) {
+    return null;
+  }
+
+  const batchFile = fs.readdirSync(manifestsDir).find((f) => f.startsWith("batch_") && f.endsWith(".manifest.v1.json"));
+  if (!batchFile) return null;
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(manifestsDir, batchFile), "utf8"));
+  const rawSamples = Array.isArray(manifest.samples) ? manifest.samples : [];
+
+  const samples = rawSamples.map((s) => {
+    const qcStatus = s.qc?.status || "FAIL";
+    const qcReasons = Array.isArray(s.qc?.reasons) ? s.qc.reasons : [];
+    const metrics = s.qc?.metrics || {};
+    const isFail = qcStatus === "FAIL";
+
+    const drugs = isFail
+      ? { RIF: "-", INH: "-", EMB: "-", LEV: "-", MXF: "-", AMI: "-" }
+      : { RIF: "S", INH: "S", EMB: "S", LEV: "S", MXF: "S", AMI: "S" };
+
+    const variants = [];
+    if (!isFail && Array.isArray(s.resistance)) {
+      for (const r of s.resistance) {
+        const code = DRUG_NAME_TO_CODE[r.drug] || DRUG_NAME_TO_CODE[String(r.drug || "").toLowerCase()];
+        if (code && r.call) {
+          drugs[code] = r.call;
+        }
+        if (Array.isArray(r.variants)) {
+          for (const v of r.variants) {
+            variants.push({
+              gene: v.gene || "—",
+              change: v.change || v.hgvs || "—",
+              drug: code || r.drug || "—",
+              af: v.freq != null ? `${(Number(v.freq) * 100).toFixed(1)}%` : "—",
+              depth: v.depth != null ? `${v.depth}×` : "—",
+            });
+          }
+        }
+      }
+    }
+
+    const hetFlags = Array.isArray(s.heteroresistance_flags) ? s.heteroresistance_flags : [];
+    if (!isFail && hetFlags.length > 0) {
+      for (const hf of hetFlags) {
+        const code = DRUG_NAME_TO_CODE[hf.drug] || DRUG_NAME_TO_CODE[String(hf.drug || "").toLowerCase()];
+        if (code && drugs[code] === "S") drugs[code] = "S*";
+      }
+    }
+
+    const hetNote =
+      hetFlags.length > 0
+        ? {
+            drug: hetFlags[0].drug || "—",
+            variant: `${hetFlags[0].gene || ""} ${hetFlags[0].change || ""}`.trim(),
+            af: hetFlags[0].af != null ? `${(Number(hetFlags[0].af) * 100).toFixed(2)}%` : "—",
+            depth: hetFlags[0].depth != null ? `${hetFlags[0].depth}×` : "—",
+            detail: `Exploratory minority variant (${hetFlags[0].gene || ""} ${hetFlags[0].change || ""}) flagged in the 3%–25% AF window. Primary S/R calls remain unchanged.`,
+          }
+        : null;
+
+    const lineageStr =
+      typeof s.lineage === "string"
+        ? s.lineage
+        : s.lineage?.sub_lineage || s.lineage?.main_lineage || "—";
+
+    return {
+      sample_id: s.sample_id,
+      qc_status: qcStatus,
+      qc_flags: qcReasons.length > 0 ? qcReasons.join(", ") : "NONE",
+      depth: Number(metrics.mean_depth ?? metrics.median_depth ?? 0),
+      pct_mapped: Number(metrics.pct_mapped ?? 0),
+      cov_10x: Number(metrics.breadth_10x_pct ?? 0),
+      sub_lineage: lineageStr,
+      drtype: s.dr_type || (isFail ? "Not_Evaluated" : "Susceptible"),
+      drugs,
+      variants,
+      hetNote,
+      discordances: [],
+    };
+  });
+
+  const sum = manifest.summary || {};
+  return {
+    batchId: manifest.batch_id || runId,
+    isRealRun: true,
+    totalSamples: sum.total_samples ?? samples.length,
+    qcPassed: (sum.qc_pass ?? 0) + (sum.qc_warn ?? 0),
+    qcFailed: sum.qc_fail ?? samples.filter((x) => x.qc_status === "FAIL").length,
+    concordancePct: null,
+    concordancePairs: "N/A (no pDST)",
+    samples,
+    samplesheet: [],
+    validation: [],
+    discordances: [],
+  };
+}
+
 export function loadCrypticCohortData() {
   const dir = getActivePipelineDir();
   const qcRows = parseTsv(path.join(dir, "report", "tables", "qc_summary.tsv"));
@@ -41,7 +162,6 @@ export function loadCrypticCohortData() {
   const valRows = parseTsv(path.join(dir, "report", "tables", "validation_metrics.tsv"));
   const samplesheet = parseCsv(path.join(dir, "samplesheet.v1.csv"));
 
-  // Enrich each QC row with a realistic 6-drug matrix derived from drtype + discordant_cases
   const discBySample = new Map();
   for (const d of discRows) {
     if (!discBySample.has(d.sample_id)) discBySample.set(d.sample_id, []);
@@ -81,7 +201,7 @@ export function loadCrypticCohortData() {
     const hetNote =
       r.sample_id === "ERR4813953"
         ? {
-            drug: "Etambutol",
+            drug: "Ethambutol",
             variant: "embB p.Gln497Arg",
             af: "9.18%",
             depth: "98×",
@@ -90,12 +210,12 @@ export function loadCrypticCohortData() {
           }
         : r.sample_id === "ERR4813274"
           ? {
-              drug: "Rifampisin & Isoniazid",
+              drug: "Rifampicin & Isoniazid",
               variant: "rpoB p.Ser450Leu (19.9%) · inhA c.-777C>T (13.0%)",
               af: "13%–20%",
               depth: "132×",
               detail:
-                "Sub-populasi resisten minor terdeteksi pada kedalaman 132× meskipun uji kultur pDST masih terbaca sensitif.",
+                "Minority resistant subpopulation detected at 132× depth despite susceptible pDST MICs.",
             }
           : null;
 
@@ -133,16 +253,17 @@ export function loadCrypticCohortData() {
         npv: Number(v.npv_pct || 0),
       }))
     : [
-        { drug: "Rifampisin", n: 29, tp: 21, tn: 5, fp: 2, fn: 1, sensitivity: 95.45, sens_ci_lo: 78.2, sens_ci_hi: 99.19, specificity: 71.43, spec_ci_lo: 35.89, spec_ci_hi: 91.78, ppv: 91.3, npv: 83.33 },
+        { drug: "Rifampicin", n: 29, tp: 21, tn: 5, fp: 2, fn: 1, sensitivity: 95.45, sens_ci_lo: 78.2, sens_ci_hi: 99.19, specificity: 71.43, spec_ci_lo: 35.89, spec_ci_hi: 91.78, ppv: 91.3, npv: 83.33 },
         { drug: "Isoniazid", n: 29, tp: 16, tn: 10, fp: 2, fn: 1, sensitivity: 94.12, sens_ci_lo: 73.02, sens_ci_hi: 98.95, specificity: 83.33, spec_ci_lo: 55.2, spec_ci_hi: 95.3, ppv: 88.89, npv: 90.91 },
-        { drug: "Etambutol", n: 29, tp: 14, tn: 12, fp: 1, fn: 2, sensitivity: 87.5, sens_ci_lo: 63.98, sens_ci_hi: 96.5, specificity: 92.31, spec_ci_lo: 66.69, spec_ci_hi: 98.63, ppv: 93.33, npv: 85.71 },
-        { drug: "Levofloksasin", n: 29, tp: 7, tn: 19, fp: 2, fn: 1, sensitivity: 87.5, sens_ci_lo: 52.91, sens_ci_hi: 97.76, specificity: 90.48, spec_ci_lo: 71.09, spec_ci_hi: 97.35, ppv: 77.78, npv: 95.0 },
-        { drug: "Moksifloksasin", n: 29, tp: 6, tn: 19, fp: 3, fn: 1, sensitivity: 85.71, sens_ci_lo: 48.69, sens_ci_hi: 97.43, specificity: 86.36, spec_ci_lo: 66.67, spec_ci_hi: 95.25, ppv: 66.67, npv: 95.0 },
-        { drug: "Amikasin", n: 29, tp: 4, tn: 22, fp: 1, fn: 2, sensitivity: 66.67, sens_ci_lo: 30.0, sens_ci_hi: 90.32, specificity: 95.65, spec_ci_lo: 79.01, spec_ci_hi: 99.23, ppv: 80.0, npv: 91.67 },
+        { drug: "Ethambutol", n: 29, tp: 14, tn: 12, fp: 1, fn: 2, sensitivity: 87.5, sens_ci_lo: 63.98, sens_ci_hi: 96.5, specificity: 92.31, spec_ci_lo: 66.69, spec_ci_hi: 98.63, ppv: 93.33, npv: 85.71 },
+        { drug: "Levofloxacin", n: 29, tp: 7, tn: 19, fp: 2, fn: 1, sensitivity: 87.5, sens_ci_lo: 52.91, sens_ci_hi: 97.76, specificity: 90.48, spec_ci_lo: 71.09, spec_ci_hi: 97.35, ppv: 77.78, npv: 95.0 },
+        { drug: "Moxifloxacin", n: 29, tp: 6, tn: 19, fp: 3, fn: 1, sensitivity: 85.71, sens_ci_lo: 48.69, sens_ci_hi: 97.43, specificity: 86.36, spec_ci_lo: 66.67, spec_ci_hi: 95.25, ppv: 66.67, npv: 95.0 },
+        { drug: "Amikacin", n: 29, tp: 4, tn: 22, fp: 1, fn: 2, sensitivity: 66.67, sens_ci_lo: 30.0, sens_ci_hi: 90.32, specificity: 95.65, spec_ci_lo: 79.01, spec_ci_hi: 99.23, ppv: 80.0, npv: 91.67 },
       ];
 
   return {
     batchId: "CRYPTIC-COHORT-30",
+    isRealRun: false,
     totalSamples: samples.length || 30,
     qcPassed: samples.filter((s) => s.qc_status === "PASS").length || 29,
     qcFailed: samples.filter((s) => s.qc_status === "FAIL").length || 1,

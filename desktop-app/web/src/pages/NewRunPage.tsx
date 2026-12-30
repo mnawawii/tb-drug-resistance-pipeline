@@ -43,6 +43,9 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
       setScanMsg(res.error);
     } else {
       setLocalSamples(res.samples);
+      if (batchId === "CRYPTIC-COHORT-30") {
+        setBatchId(`LOCAL-BATCH-${new Date().toISOString().slice(5, 10).replace("-", "")}`);
+      }
       setScanMsg(t(`Detected ${res.samples.length} paired FASTQ samples.`, `Ditemukan ${res.samples.length} pasangan sampel FASTQ.`));
     }
   };
@@ -239,6 +242,7 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
                   mode: localSamples.length > 0 ? "local" : "smoke_test",
                   engine: env?.container.engine || "docker",
                   samples: localSamples,
+                  strictQc,
                   runPhylogeny: runPhylo,
                 })
               }

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import type { EnvStatus, LiveRun, PageId } from "../types";
+import type { CohortData, EnvStatus, LiveRun, PageId } from "../types";
 import { api } from "../api";
 import { useI18n } from "../i18n";
 import { WorkbenchShell } from "../components/WorkbenchShell";
@@ -8,10 +8,11 @@ import { Icon, StatusDot } from "../components/Icons";
 interface Props {
   env: EnvStatus | null;
   activeRun: LiveRun | null;
+  cohort: CohortData | null;
   onNavigate: (p: PageId) => void;
 }
 
-export const MonitorPage: React.FC<Props> = ({ env, activeRun, onNavigate }) => {
+export const MonitorPage: React.FC<Props> = ({ env, activeRun, cohort, onNavigate }) => {
   const { t } = useI18n();
   const [showLogs, setShowLogs] = useState(false);
 
@@ -149,21 +150,38 @@ export const MonitorPage: React.FC<Props> = ({ env, activeRun, onNavigate }) => 
               </tr>
             </thead>
             <tbody>
-              {[
-                { id: "ERR2184327", dep: "110×", cov: "87.3%", st: t("QC Failed", "Gagal QC"), err: true, msg: t("Genome ≥10× breadth below 95% (GC-bias dropout). Bypassed resistance profiling.", "Cakupan genom 10× di bawah 95% (GC-bias). Dilewati dari profil resistensi.") },
-                { id: "ERR4813953", dep: "108×", cov: "99.0%", st: t("Done", "Selesai"), err: false, msg: t("MDR-TB · Exploratory heteroresistance embB p.Gln497Arg (9.18% AF) flagged.", "MDR-TB · Varian heteroresistensi embB p.Gln497Arg (9.18% AF) tercatat.") },
-                { id: "ERR4796869", dep: "90×", cov: "99.2%", st: t("Done", "Selesai"), err: false, msg: t("Pre-XDR-TB · 9 WHO v3 resistance variants detected.", "Pre-XDR-TB · 9 varian resistensi WHO v3 terdeteksi.") },
-                { id: "ERR4813274", dep: "132×", cov: "99.1%", st: t("Done", "Selesai"), err: false, msg: t("MDR-TB · 2 sub-clonal heteroresistance flags recorded.", "MDR-TB · 2 tanda heteroresistensi sub-klonal.") },
-                { id: "ERR4809063", dep: "94×", cov: "98.9%", st: t("Done", "Selesai"), err: false, msg: t("Susceptible · 0 resistance variants detected.", "Sensitif · 0 varian resistensi terdeteksi.") },
-              ].map((row) => (
-                <tr key={row.id}>
-                  <td className="mono" style={{ fontWeight: 600, color: "var(--ink)" }}>{row.id}</td>
-                  <td className="mono">{row.dep}</td>
-                  <td className="mono" style={{ color: row.err ? "var(--err)" : undefined, fontWeight: row.err ? 600 : 400 }}>{row.cov}</td>
-                  <td><StatusDot label={row.st} color={row.err ? "var(--err)" : "var(--ok)"} textColor={row.err ? "var(--err)" : "var(--ink)"} /></td>
-                  <td style={{ color: row.err ? "var(--err)" : "var(--body)" }}>{row.msg}</td>
+              {(cohort && cohort.batchId === run.batchId ? cohort.samples : []).length > 0 ? (
+                (cohort?.samples || []).map((s) => {
+                  const isFail = s.qc_status === "FAIL";
+                  return (
+                    <tr key={s.sample_id}>
+                      <td className="mono" style={{ fontWeight: 600, color: "var(--ink)" }}>{s.sample_id}</td>
+                      <td className="mono">{s.depth.toFixed(1)}×</td>
+                      <td className="mono" style={{ color: isFail ? "var(--err)" : undefined, fontWeight: isFail ? 600 : 400 }}>{s.cov_10x.toFixed(1)}%</td>
+                      <td>
+                        <StatusDot
+                          label={isFail ? t("QC Failed", "Gagal QC") : t("Done", "Selesai")}
+                          color={isFail ? "var(--err)" : "var(--ok)"}
+                          textColor={isFail ? "var(--err)" : "var(--ink)"}
+                        />
+                      </td>
+                      <td style={{ color: isFail ? "var(--err)" : "var(--body)" }}>
+                        {isFail
+                          ? `${s.qc_flags} — ${t("Bypassed resistance profiling (strict WGS QC Gate).", "Dilewati dari profil resistensi (Gerbang QC WGS ketat).")}`
+                          : `${s.drtype}${s.variants.length > 0 ? ` · ${s.variants.length} WHO v3 variants` : ""}`}
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={5} style={{ color: "var(--muted)", padding: "18px 8px" }}>
+                    {run.status === "running"
+                      ? t("Pipeline is running — per-sample results will appear here once manifests are generated.", "Pipeline sedang berjalan — hasil per sampel akan tampil di sini setelah manifest selesai dibuat.")
+                      : t("No manifest results loaded yet for this batch.", "Belum ada hasil manifest untuk batch ini.")}
+                  </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>

@@ -55,10 +55,11 @@ export interface ValidationRow {
 
 export interface CohortData {
   batchId: string;
+  isRealRun?: boolean;
   totalSamples: number;
   qcPassed: number;
   qcFailed: number;
-  concordancePct: number;
+  concordancePct: number | null;
   concordancePairs: string;
   samples: SampleRecord[];
   samplesheet: Record<string, string>[];

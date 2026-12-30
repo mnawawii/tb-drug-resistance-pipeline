@@ -8,10 +8,11 @@ interface Props {
   env: EnvStatus | null;
   runs: RunSummary[];
   onNavigate: (p: PageId) => void;
+  onOpenRun: (batchId: string, isRunning: boolean) => void;
   onRunSmokeTest: () => void;
 }
 
-export const HomePage: React.FC<Props> = ({ env, runs, onNavigate, onRunSmokeTest }) => {
+export const HomePage: React.FC<Props> = ({ env, runs, onNavigate, onOpenRun, onRunSmokeTest }) => {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const filtered = runs.filter((r) => r.batchId.toLowerCase().includes(query.toLowerCase()));
@@ -87,7 +88,7 @@ export const HomePage: React.FC<Props> = ({ env, runs, onNavigate, onRunSmokeTes
           <div style={{ background: "var(--line)" }} />
 
           <button
-            onClick={() => onNavigate("results")}
+            onClick={() => onOpenRun("CRYPTIC-BENCHMARK-30", false)}
             style={{ padding: "18px 22px", textAlign: "left", border: "none", background: "transparent", cursor: "pointer" }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
@@ -138,7 +139,7 @@ export const HomePage: React.FC<Props> = ({ env, runs, onNavigate, onRunSmokeTes
             </thead>
             <tbody>
               {filtered.map((r) => (
-                <tr key={r.id} className="clickable" onClick={() => onNavigate(r.status === "running" ? "monitor" : "results")}>
+                <tr key={r.id} className="clickable" onClick={() => onOpenRun(r.batchId, r.status === "running")}>
                   <td className="mono" style={{ fontWeight: 600, color: "var(--ink)" }}>{r.batchId}</td>
                   <td>{r.sampleCount} {t("samples", "sampel")}</td>
                   <td>{r.qcSummary}</td>

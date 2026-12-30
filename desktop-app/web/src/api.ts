@@ -8,7 +8,8 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   getEnv: () => jsonFetch<EnvStatus>("/api/env"),
-  getCohort: () => jsonFetch<CohortData>("/api/cohort"),
+  getCohort: (runId?: string) =>
+    jsonFetch<CohortData>(runId ? `/api/cohort?runId=${encodeURIComponent(runId)}` : "/api/cohort"),
   getRuns: () => jsonFetch<{ runs: RunSummary[] }>("/api/runs"),
   scanFolder: (folderPath: string) =>
     jsonFetch<{ samples: { sample_id: string; fastq_1: string; fastq_2: string }[]; error?: string }>(
