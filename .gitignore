@@ -45,3 +45,14 @@ Thumbs.db
 *~
 .vscode/
 .idea/
+
+# Desktop app (TB-Guard) dependencies & build outputs
+desktop-app/node_modules/
+desktop-app/web/node_modules/
+desktop-app/web/dist/
+desktop-app/dist-desktop/
+*.AppImage
+*.rpm
+*.deb
+*.dmg
+*.exe

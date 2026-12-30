@@ -1,0 +1,313 @@
+/* TB-Guard v3 — Swiss Clinical Workbench Tokens & Print Styles */
+:root {
+  --bg-white: #ffffff;
+  --bg-rail: #f7f7f5;
+  --bg-pane: #fafaf9;
+  --bg-hover: #f3f3f0;
+  --line: #e6e6e3;
+  --line-soft: #f0f0ed;
+  --line-strong: #d1d1cc;
+
+  --ink: #141413;
+  --body: #454542;
+  --muted: #73736e;
+  --subtle: #9e9e98;
+
+  --accent: #1d4ed8;
+  --accent-soft: #eff6ff;
+
+  --ok: #15803d;
+  --ok-bg: #f0fdf4;
+  --warn: #a16207;
+  --warn-bg: #fefce8;
+  --err: #b91c1c;
+  --err-bg: #fef2f2;
+
+  --sans: "Open Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "Source Code Pro", "Liberation Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-white);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input {
+  font-family: inherit;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Workbench Layout */
+.wb-shell {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg-white);
+}
+
+.wb-rail {
+  width: 224px;
+  flex-shrink: 0;
+  background: var(--bg-rail);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px 12px 16px;
+}
+
+.wb-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.wb-topbar {
+  height: 56px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-white);
+}
+
+.wb-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 32px;
+}
+
+.wb-content.no-pad {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.btn-primary {
+  background: var(--ink);
+  color: #ffffff;
+}
+.btn-primary:hover {
+  background: #2b2b29;
+}
+
+.btn-outline {
+  background: var(--bg-white);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.btn-outline:hover {
+  background: var(--bg-hover);
+}
+
+.btn-danger {
+  background: var(--bg-white);
+  color: var(--err);
+  border-color: var(--line-strong);
+}
+.btn-danger:hover {
+  background: var(--err-bg);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.btn-lg {
+  padding: 11px 20px;
+  font-size: 14px;
+}
+
+/* Nav Items */
+.nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--body);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+.nav-item:hover {
+  background: var(--bg-hover);
+}
+.nav-item.active {
+  background: var(--bg-white);
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Status Dots */
+.status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.status-dot .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+/* Flat Editorial Table */
+.flat-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.flat-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--subtle);
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.flat-table td {
+  padding: 13px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13px;
+  color: var(--body);
+  vertical-align: middle;
+}
+.flat-table tbody tr.clickable {
+  cursor: pointer;
+}
+.flat-table tbody tr.clickable:hover {
+  background: var(--bg-pane);
+}
+.flat-table tbody tr.selected {
+  background: var(--bg-hover);
+}
+
+/* Drug Matrix Cells */
+.drug-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.drug-cell.R { background: var(--err-bg); color: var(--err); }
+.drug-cell.S { background: var(--ok-bg); color: var(--ok); font-weight: 600; }
+.drug-cell.HET { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); font-size: 11px; }
+.drug-cell.NONE { color: var(--subtle); font-weight: 400; }
+
+/* Callout with 3px left bar (No rounded boxes) */
+.left-callout {
+  border-left: 3px solid var(--accent);
+  padding: 2px 0 2px 14px;
+}
+.left-callout.warn { border-left-color: var(--warn); }
+.left-callout.ok { border-left-color: var(--ok); }
+
+/* Print-to-PDF A4 Classic Monochrome Booktabs */
+.a4-sheet {
+  width: 794px;
+  min-height: 1123px;
+  margin: 0 auto 32px;
+  background: #ffffff;
+  border: 1px solid var(--line-strong);
+  padding: 56px 56px 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #111111;
+}
+
+.booktabs {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1.5px solid #111111;
+  border-bottom: 1.5px solid #111111;
+}
+.booktabs th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  color: #111111;
+  padding: 8px 4px;
+  border-bottom: 0.75px solid #111111;
+}
+.booktabs td {
+  font-size: 11.5px;
+  color: #333333;
+  padding: 9px 4px;
+  border-bottom: 1px solid #ebebeb;
+  vertical-align: top;
+}
+.booktabs tbody tr:last-child td {
+  border-bottom: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  body, html, #root {
+    background: #ffffff !important;
+    height: auto !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .a4-sheet {
+    border: none !important;
+    margin: 0 !important;
+    width: 100% !important;
+    min-height: 297mm !important;
+    page-break-after: always;
+  }
+}

@@ -1,0 +1,92 @@
+export type PageId =
+  | "welcome"
+  | "guide"
+  | "guide_install"
+  | "home"
+  | "new"
+  | "monitor"
+  | "results"
+  | "validation"
+  | "report_sample"
+  | "report_batch";
+
+export interface EnvStatus {
+  os: { platform: string; arch: string; release: string; label: string };
+  container: { ok: boolean; engine: string | null; detail: string };
+  java: { ok: boolean; detail: string };
+  nextflow: { ok: boolean; detail: string };
+  python: { ok: boolean; detail: string };
+  pipeline: { ok: boolean; path: string };
+  biocontainers: { ok: boolean; sizeHint: string };
+  kraken2: { ok: boolean; path: string; sizeHint: string };
+}
+
+export interface SampleRecord {
+  sample_id: string;
+  qc_status: string;
+  qc_flags: string;
+  depth: number;
+  pct_mapped: number;
+  cov_10x: number;
+  sub_lineage: string;
+  drtype: string;
+  drugs: Record<"RIF" | "INH" | "EMB" | "LEV" | "MXF" | "AMI", string>;
+  variants: { gene: string; change: string; drug: string; af: string; depth: string }[];
+  hetNote: { drug: string; variant: string; af: string; depth: string; detail: string } | null;
+  discordances: Record<string, string>[];
+}
+
+export interface ValidationRow {
+  drug: string;
+  n: number;
+  tp: number;
+  tn: number;
+  fp: number;
+  fn: number;
+  sensitivity: number;
+  sens_ci_lo: number;
+  sens_ci_hi: number;
+  specificity: number;
+  spec_ci_lo: number;
+  spec_ci_hi: number;
+  ppv: number;
+  npv: number;
+}
+
+export interface CohortData {
+  batchId: string;
+  totalSamples: number;
+  qcPassed: number;
+  qcFailed: number;
+  concordancePct: number;
+  concordancePairs: string;
+  samples: SampleRecord[];
+  samplesheet: Record<string, string>[];
+  validation: ValidationRow[];
+  discordances: Record<string, string>[];
+}
+
+export interface RunSummary {
+  id: string;
+  batchId: string;
+  sampleCount: number;
+  qcSummary: string;
+  resultSummary: string;
+  status: string;
+  duration: string;
+  source: string;
+}
+
+export interface LiveRun {
+  id: string;
+  batchId: string;
+  sampleCount: number;
+  status: string;
+  progress: number;
+  stageIndex: number;
+  stageLabel: string;
+  qcSummary: string;
+  duration: string;
+  command: string;
+  logs: string[];
+}

@@ -1,0 +1,113 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { api } from "./api";
+import type { CohortData, EnvStatus, LiveRun, PageId, RunSummary } from "./types";
+import { WelcomePage } from "./pages/WelcomePage";
+import { GuidePage } from "./pages/GuidePage";
+import { HomePage } from "./pages/HomePage";
+import { NewRunPage } from "./pages/NewRunPage";
+import { MonitorPage } from "./pages/MonitorPage";
+import { ResultsPage } from "./pages/ResultsPage";
+import { ValidationPage } from "./pages/ValidationPage";
+import { ReportPrintPage } from "./pages/ReportPrintPage";
+
+export const App: React.FC = () => {
+  const [page, setPage] = useState<PageId>("welcome");
+  const [env, setEnv] = useState<EnvStatus | null>(null);
+  const [cohort, setCohort] = useState<CohortData | null>(null);
+  const [runs, setRuns] = useState<RunSummary[]>([]);
+  const [activeRun, setActiveRun] = useState<LiveRun | null>(null);
+  const [setupLogs, setSetupLogs] = useState<string[]>([]);
+  const [selectedSampleId, setSelectedSampleId] = useState("ERR4813953");
+
+  const refreshEnv = useCallback(() => {
+    api.getEnv().then(setEnv).catch(() => {});
+  }, []);
+
+  const refreshRuns = useCallback(() => {
+    api.getRuns().then((r) => setRuns(r.runs)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refreshEnv();
+    refreshRuns();
+    api.getCohort().then(setCohort).catch(() => {});
+
+    const ev = new EventSource("/api/events");
+    ev.onmessage = (e) => {
+      try {
+        const msg = JSON.parse(e.data);
+        if (msg.type === "setup_log" && msg.line) {
+          setSetupLogs((prev) => [...prev.slice(-120), msg.line.trimEnd()]);
+        } else if (msg.type === "setup_done") {
+          setSetupLogs((prev) => [...prev, `--- ${msg.message} ---`]);
+          refreshEnv();
+        } else if (msg.type === "run_update" && msg.run) {
+          setActiveRun(msg.run);
+          refreshRuns();
+        }
+      } catch {
+        // ignore parse errors
+      }
+    };
+    return () => ev.close();
+  }, [refreshEnv, refreshRuns]);
+
+  const handleLaunchRun = async (payload: Record<string, unknown>) => {
+    const res = await api.startRun(payload);
+    setActiveRun(res.run);
+    refreshRuns();
+    setPage("monitor");
+  };
+
+  const handleRunSmokeTest = () => {
+    handleLaunchRun({ batchId: `H37RV-TEST-${new Date().toISOString().slice(11, 16).replace(":", "")}`, mode: "smoke_test" });
+  };
+
+  if (page === "welcome") {
+    return <WelcomePage env={env} onNavigate={setPage} onRefreshEnv={refreshEnv} />;
+  }
+  if (page === "guide" || page === "guide_install") {
+    return (
+      <GuidePage
+        tab={page === "guide_install" ? "install" : "workflow"}
+        env={env}
+        setupLogs={setupLogs}
+        onClearSetupLogs={() => setSetupLogs([])}
+        onRefreshEnv={refreshEnv}
+        onNavigate={setPage}
+        onRunSmokeTest={handleRunSmokeTest}
+      />
+    );
+  }
+  if (page === "home") {
+    return <HomePage env={env} runs={runs} onNavigate={setPage} onRunSmokeTest={handleRunSmokeTest} />;
+  }
+  if (page === "new") {
+    return <NewRunPage env={env} cohort={cohort} onNavigate={setPage} onLaunchRun={handleLaunchRun} />;
+  }
+  if (page === "monitor") {
+    return <MonitorPage env={env} activeRun={activeRun} onNavigate={setPage} />;
+  }
+  if (page === "results") {
+    return (
+      <ResultsPage
+        env={env}
+        cohort={cohort}
+        selectedSampleId={selectedSampleId}
+        onSelectSample={setSelectedSampleId}
+        onNavigate={setPage}
+      />
+    );
+  }
+  if (page === "validation") {
+    return <ValidationPage env={env} cohort={cohort} onNavigate={setPage} />;
+  }
+  return (
+    <ReportPrintPage
+      kind={page === "report_batch" ? "batch" : "sample"}
+      cohort={cohort}
+      sampleId={selectedSampleId}
+      onNavigate={setPage}
+    />
+  );
+};

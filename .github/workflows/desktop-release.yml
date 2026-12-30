@@ -1,0 +1,112 @@
+name: Desktop App Release (TB-Guard · Linux · macOS · Windows)
+
+on:
+  push:
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux-appimage-deb:
+    name: Linux (AppImage + DEB)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm --prefix web install
+      - run: npm run build
+      - run: npx electron-builder --linux AppImage deb --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb-guard-linux-appimage-deb
+          path: |
+            desktop-app/dist-desktop/*.AppImage
+            desktop-app/dist-desktop/*.deb
+
+  build-linux-rpm:
+    name: Linux Fedora (RPM)
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:41
+    defaults:
+      run:
+        working-directory: desktop-app
+    steps:
+      - name: Install Node.js & rpm-build
+        working-directory: .
+        run: dnf install -y nodejs npm rpm-build git findutils
+      - uses: actions/checkout@v4
+      - run: npm install
+      - run: npm --prefix web install
+      - run: npm run pack:rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb-guard-linux-rpm
+          path: desktop-app/dist-desktop/*.rpm
+
+  build-macos:
+    name: macOS (DMG)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: desktop-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm --prefix web install
+      - run: npm run pack:mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb-guard-macos-dmg
+          path: desktop-app/dist-desktop/*.dmg
+
+  build-windows:
+    name: Windows (NSIS EXE)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm --prefix web install
+      - run: npm run pack:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb-guard-windows-exe
+          path: desktop-app/dist-desktop/*.exe
+
+  publish-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs:
+      - build-linux-appimage-deb
+      - build-linux-rpm
+      - build-macos
+      - build-windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

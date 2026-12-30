@@ -11,6 +11,8 @@ Can a fully containerized, version-pinned whole-genome sequencing (WGS) workflow
 This pipeline processes paired-end Illumina WGS reads from the public **CRyPTIC Consortium** compendium (`n = 30` stratified isolates across 8 global sites) using **Nextflow (DSL2)**, **Docker (BioContainers)**, and **TB-Profiler `7.0.1`** with the pinned **`who_v3`** resistance catalogue (`commit 618cf0ff`), then benchmarks genotypic calls against `HIGH`-quality CRyPTIC pDST across six antibiotics (**rifampicin, isoniazid, ethambutol, levofloxacin, moxifloxacin, and amikacin**). It forms the analytical core of the [**Connected TB Genomics Portfolio**](https://github.com/mnawawii/portfolio/blob/main/docs/SERIES_OVERVIEW.md), consuming **Samplesheet v1 CSVs** from `lims-simulation`, reusing pinned modules from `nf-variant-calling v2.0.0`, and emitting **Results Manifest v1 JSON** consumed by manifest-only reports, the LIMS simulation, and the static portfolio dashboard.
 
 > **One-command quick start (synthetic H37Rv CI smoke test):** `nextflow run main.nf -profile test,docker`
+>
+> **Zero-CLI Desktop App (`desktop-app/`):** Prefer a graphical interface? **TB-Guard** provides a cross-platform desktop workbench (English default, switchable to Bahasa Indonesia) for Linux (`.rpm`, `.AppImage`, `.deb`), macOS (`.dmg`), and Windows (`.exe` + automatic WSL2 bridge) with guided FASTQ pairing, live pipeline monitoring, Wilson 95% CI & Core-SNP visualizations, and monochrome A4 print-to-PDF reports. See [`desktop-app/README.md`](desktop-app/README.md).
 
 ## Workflow Architecture & Shared Modules
 

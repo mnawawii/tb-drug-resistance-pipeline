@@ -1,0 +1,81 @@
+{
+  "name": "tb-guard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cross-platform desktop workbench for mnawawii/tb-drug-resistance-pipeline",
+  "homepage": "https://github.com/mnawawii/tb-drug-resistance-pipeline",
+  "license": "MIT",
+  "author": {
+    "name": "TB-Guard Maintainers",
+    "email": "maintainers@example.com"
+  },
+  "type": "module",
+  "main": "electron/main.mjs",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "node server/index.mjs",
+    "dev:web": "npm --prefix web run dev",
+    "build": "npm --prefix web run build",
+    "start": "node server/index.mjs",
+    "desktop": "npm run build && electron .",
+    "pack:linux": "npm run build && electron-builder --linux AppImage",
+    "pack:deb": "npm run build && electron-builder --linux deb",
+    "pack:rpm": "npm run build && electron-builder --linux dir && bash scripts/build-fedora-rpm.sh",
+    "pack:mac": "npm run build && electron-builder --mac dmg",
+    "pack:win": "npm run build && electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "org.tbguard.workbench",
+    "productName": "TB-Guard",
+    "directories": {
+      "output": "dist-desktop",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "server/**/*",
+      "web/dist/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "rpm"
+      ],
+      "maintainer": "TB-Guard Maintainers <maintainers@example.com>",
+      "vendor": "TB-Guard",
+      "category": "Science",
+      "icon": "build/icon.png",
+      "desktop": {
+        "entry": {
+          "Name": "TB-Guard",
+          "Comment": "Workbench Analisis Resistensi Obat TB (WGS · WHO v3)",
+          "Categories": "Science;Biology;Education;"
+        }
+      }
+    },
+    "rpm": {
+      "fpm": [
+        "--rpm-rpmbuild-define=_build_id_links none"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.education",
+      "icon": "build/icon.png"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    }
+  },
+  "devDependencies": {
+    "electron": "^41.2.1",
+    "electron-builder": "^26.8.1"
+  }
+}

@@ -1,0 +1,213 @@
+import React, { useState } from "react";
+import type { CohortData, EnvStatus, PageId, SampleRecord } from "../types";
+import { useI18n } from "../i18n";
+import { WorkbenchShell } from "../components/WorkbenchShell";
+import { Icon } from "../components/Icons";
+
+interface Props {
+  env: EnvStatus | null;
+  cohort: CohortData | null;
+  selectedSampleId: string;
+  onSelectSample: (id: string) => void;
+  onNavigate: (p: PageId) => void;
+}
+
+const DRUG_KEYS: ("RIF" | "INH" | "EMB" | "LEV" | "MXF" | "AMI")[] = ["RIF", "INH", "EMB", "LEV", "MXF", "AMI"];
+
+export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, onSelectSample, onNavigate }) => {
+  const { t } = useI18n();
+  const [filter, setFilter] = useState("");
+  const samples = cohort?.samples || [];
+  const filtered = samples.filter(
+    (s) => s.sample_id.toLowerCase().includes(filter.toLowerCase()) || s.drtype.toLowerCase().includes(filter.toLowerCase())
+  );
+  const active: SampleRecord | undefined =
+    samples.find((s) => s.sample_id === selectedSampleId) || samples.find((s) => s.sample_id === "ERR4813953") || samples[0];
+
+  const mdrCount = samples.filter((s) => ["MDR-TB", "Pre-XDR-TB", "XDR-TB"].includes(s.drtype)).length;
+
+  return (
+    <WorkbenchShell
+      active="results"
+      onNavigate={onNavigate}
+      env={env}
+      noPad
+      topLeft={
+        <>
+          <strong style={{ fontSize: 15 }}>{t("Results & Drugs", "Hasil & Obat")}</strong>
+          <span className="mono" style={{ fontSize: 13, color: "var(--muted)" }}>/ {cohort?.batchId || "CRYPTIC-COHORT-30"}</span>
+        </>
+      }
+      topRight={
+        <>
+          <button
+            className="btn btn-outline"
+            onClick={() => {
+              const blob = new Blob([JSON.stringify(cohort, null, 2)], { type: "application/json" });
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = `${cohort?.batchId || "cohort"}.manifest.v1.json`;
+              a.click();
+            }}
+          >
+            <Icon name="download" size={14} />
+            <span>Manifest JSON</span>
+          </button>
+          <button className="btn btn-primary" onClick={() => onNavigate("report_batch")}>
+            <Icon name="printer" size={14} color="#fff" />
+            <span>{t("Batch PDF Report", "Laporan Batch PDF")}</span>
+          </button>
+        </>
+      }
+    >
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", borderBottom: "1px solid var(--line)", background: "#fff", flexShrink: 0 }}>
+        {[
+          { lbl: t("QC GATE PASSED", "LOLOS KONTROL KUALITAS"), val: `${cohort?.qcPassed ?? 29} / ${cohort?.totalSamples ?? 30}`, sub: t(`${cohort?.qcFailed ?? 1} failed: ERR2184327`, `${cohort?.qcFailed ?? 1} gagal: ERR2184327`), col: "var(--ink)" },
+          { lbl: t("pDST CONCORDANCE", "KECOCOKAN pDST"), val: `${(cohort?.concordancePct ?? 89.1).toFixed(1)}%`, sub: t(`${cohort?.concordancePairs ?? "155 / 174"} drug pairs`, `${cohort?.concordancePairs ?? "155 / 174"} uji obat`), col: "var(--accent)" },
+          { lbl: "MDR / PRE-XDR / XDR", val: String(mdrCount || 17), sub: "5 RR · 9 MDR · 6 Pre-XDR · 2 XDR", col: "var(--ink)" },
+          { lbl: t("NEEDS REVIEW", "PERLU TINJAUAN"), val: t("6 isolates", "6 isolat"), sub: t("19 discordant pairs", "19 pasangan diskordan"), col: "var(--warn)" },
+        ].map((m, i) => (
+          <div key={m.lbl} style={{ padding: "14px 24px", borderLeft: i > 0 ? "1px solid var(--line)" : "none", display: "flex", flexDirection: "column", gap: 2 }}>
+            <span style={{ fontSize: 10.5, fontWeight: 600, color: "var(--muted)", letterSpacing: "0.04em" }}>{m.lbl}</span>
+            <strong style={{ fontSize: 23, fontWeight: 700, color: m.col, letterSpacing: "-0.02em" }}>{m.val}</strong>
+            <span style={{ fontSize: 12, color: "var(--subtle)" }}>{m.sub}</span>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
+        <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <div>
+              <strong style={{ fontSize: 14 }}>{t("6-Drug Resistance Matrix (WHO v3)", "Matriks Resistensi 6 Obat (WHO v3)")}</strong>
+              <span style={{ fontSize: 12, color: "var(--muted)", marginLeft: 12 }}>
+                {t("R: Resistant · S: Susceptible · S*: Heteroresistance", "R: Resisten · S: Sensitif · S*: Heteroresistensi")}
+              </span>
+            </div>
+            <input
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder={t("Filter sample / class...", "Filter sampel / kelas...")}
+              style={{ padding: "5px 10px", borderRadius: 6, border: "1px solid var(--line)", background: "var(--bg-pane)", fontSize: 12, width: 190 }}
+            />
+          </div>
+
+          <table className="flat-table">
+            <thead>
+              <tr>
+                <th>{t("Sample", "Sampel")}</th>
+                <th>{t("Class", "Kelas")}</th>
+                <th>QC</th>
+                {DRUG_KEYS.map((d) => (
+                  <th key={d} style={{ textAlign: "center" }}>{d}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((s) => {
+                const isSel = active?.sample_id === s.sample_id;
+                return (
+                  <tr key={s.sample_id} className={`clickable ${isSel ? "selected" : ""}`} onClick={() => onSelectSample(s.sample_id)}>
+                    <td className="mono" style={{ fontWeight: isSel ? 700 : 600, color: isSel ? "var(--accent)" : "var(--ink)" }}>{s.sample_id}</td>
+                    <td style={{ color: s.qc_status === "FAIL" ? "var(--err)" : "var(--body)" }}>{s.drtype}</td>
+                    <td className="mono" style={{ fontSize: 11, fontWeight: 700, color: s.qc_status === "PASS" ? "var(--ok)" : "var(--err)" }}>{s.qc_status}</td>
+                    {DRUG_KEYS.map((d) => {
+                      const val = s.drugs[d];
+                      const cls = val === "R" ? "R" : val === "S" ? "S" : val === "S*" ? "HET" : "NONE";
+                      return (
+                        <td key={d} style={{ textAlign: "center" }}>
+                          <span className={`drug-cell ${cls}`}>{val === "-" ? "—" : val}</span>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {active && (
+          <aside style={{ width: 440, flexShrink: 0, background: "var(--bg-pane)", borderLeft: "1px solid var(--line)", padding: "24px 28px", display: "flex", flexDirection: "column", justifyContent: "space-between", overflowY: "auto" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div>
+                  <strong className="mono" style={{ fontSize: 20, display: "block" }}>{active.sample_id}</strong>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: active.sub_lineage.includes(";") ? "var(--warn)" : "var(--muted)" }}>
+                    {active.sub_lineage}
+                    {active.sub_lineage.includes(";") ? t(" (Mixed Infection)", " (Infeksi Campuran)") : ""}
+                  </span>
+                </div>
+                <span className="mono" style={{ fontSize: 12, fontWeight: 700, color: active.drtype === "Susceptible" ? "var(--ok)" : "var(--err)" }}>
+                  {active.drtype}
+                </span>
+              </div>
+
+              <div style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)", padding: "14px 0", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+                <div>
+                  <span style={{ fontSize: 10, fontWeight: 600, color: "var(--subtle)", display: "block" }}>{t("DEPTH", "KEDALAMAN")}</span>
+                  <strong className="mono" style={{ fontSize: 15 }}>{Math.round(active.depth)}×</strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: 10, fontWeight: 600, color: "var(--subtle)", display: "block" }}>{t("MAPPED", "TERPETAKAN")}</span>
+                  <strong className="mono" style={{ fontSize: 15 }}>{active.pct_mapped.toFixed(1)}%</strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: 10, fontWeight: 600, color: "var(--subtle)", display: "block" }}>{t("10× COV", "CAKUPAN 10×")}</span>
+                  <strong className="mono" style={{ fontSize: 15, color: active.cov_10x < 95 ? "var(--err)" : "var(--ink)" }}>{active.cov_10x.toFixed(1)}%</strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: 10, fontWeight: 600, color: "var(--subtle)", display: "block" }}>{t("QC STATUS", "STATUS QC")}</span>
+                  <strong className="mono" style={{ fontSize: 15, color: active.qc_status === "PASS" ? "var(--ok)" : "var(--err)" }}>
+                    {active.qc_status === "PASS" ? t("PASS", "LOLOS") : t("FAIL", "GAGAL")}
+                  </strong>
+                </div>
+              </div>
+
+              {active.hetNote && (
+                <div className="left-callout warn">
+                  <strong style={{ fontSize: 13, display: "block", marginBottom: 4 }}>
+                    {t(`Exploratory Heteroresistance (${active.hetNote.drug})`, `Temuan Heteroresistensi (${active.hetNote.drug})`)}
+                  </strong>
+                  <p style={{ margin: 0, fontSize: 13, color: "var(--body)", lineHeight: 1.55 }}>
+                    {active.sample_id === "ERR4813953"
+                      ? t(
+                          "Canonical WHO Group 1 variant embB p.Gln497Arg detected at 9.18% AF (98× depth, dual-strand) in mixed lineage 4.1.2.1;4.3.3 — just below TB-Profiler's 10% cutoff. Explains resistant pDST (8.0 mg/L); primary S/R calls remain unchanged.",
+                          active.hetNote.detail
+                        )
+                      : active.hetNote.detail}
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <span style={{ fontSize: 11, fontWeight: 600, color: "var(--subtle)", letterSpacing: "0.05em", display: "block", marginBottom: 8 }}>
+                  {t(`WHO v3 RESISTANCE VARIANTS (${active.variants.length})`, `VARIAN RESISTENSI WHO v3 (${active.variants.length})`)}
+                </span>
+                {active.variants.length === 0 ? (
+                  <span style={{ fontSize: 13, color: "var(--muted)" }}>
+                    {t("No WHO Group 1/2 resistance variants detected.", "Tidak ditemukan varian resistensi Grup 1/2 WHO v3.")}
+                  </span>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column" }}>
+                    {active.variants.map((v) => (
+                      <div key={`${v.gene}-${v.change}`} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid var(--line-soft)" }}>
+                        <span className="mono" style={{ fontSize: 13, fontWeight: 600 }}>{v.gene} {v.change}</span>
+                        <span className="mono" style={{ fontSize: 12, fontWeight: 600, color: "var(--err)" }}>{v.drug} · AF {v.af}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <button className="btn btn-primary" style={{ width: "100%", padding: "10px 16px", marginTop: 18 }} onClick={() => onNavigate("report_sample")}>
+              <Icon name="printer" size={14} color="#fff" />
+              <span>{t("Open & Print Sample Report (PDF)", "Buka & Cetak Laporan Sampel (PDF)")}</span>
+            </button>
+          </aside>
+        )}
+      </div>
+    </WorkbenchShell>
+  );
+};
