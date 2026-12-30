@@ -28,7 +28,7 @@ export function scanFastqFolder(folderPath) {
   return { samples, totalFiles: files.length };
 }
 
-export function buildSamplesheetCsv(batchId, samples) {
+export function buildSamplesheetCsv(batchId, samples, assay = "wgs") {
   const header = "sample_id,fastq_1,fastq_2,platform,assay,batch_id,collection_date,pdst_file,fastq_1_md5,fastq_2_md5";
   const rows = samples.map((s) =>
     [
@@ -36,7 +36,7 @@ export function buildSamplesheetCsv(batchId, samples) {
       toPosixOrWslPath(s.fastq_1),
       toPosixOrWslPath(s.fastq_2),
       "illumina",
-      "wgs",
+      assay,
       batchId,
       "",
       toPosixOrWslPath(s.pdst_file || ""),
@@ -45,6 +45,31 @@ export function buildSamplesheetCsv(batchId, samples) {
     ].join(",")
   );
   return [header, ...rows].join("\n") + "\n";
+}
+
+/**
+ * Stages symlinks for local FASTQ files when their paths contain spaces or special chars
+ * that Nextflow's VALIDATE_SAMPLESHEET rejects.
+ */
+function stageSafeFastqPaths(outDir, samples) {
+  const inputsDir = path.join(outDir, "inputs");
+  return samples.map((s) => {
+    const safeId = String(s.sample_id).replace(/[^A-Za-z0-9._-]/g, "_");
+    let f1 = s.fastq_1;
+    let f2 = s.fastq_2;
+    if (/\s/.test(f1) || /\s/.test(f2)) {
+      fs.mkdirSync(inputsDir, { recursive: true });
+      const b1 = path.basename(f1).replace(/\s+/g, "_");
+      const b2 = path.basename(f2).replace(/\s+/g, "_");
+      const l1 = path.join(inputsDir, b1);
+      const l2 = path.join(inputsDir, b2);
+      if (!fs.existsSync(l1)) fs.symlinkSync(f1, l1);
+      if (!fs.existsSync(l2)) fs.symlinkSync(f2, l2);
+      f1 = l1;
+      f2 = l2;
+    }
+    return { ...s, sample_id: safeId, fastq_1: f1, fastq_2: f2 };
+  });
 }
 
 export function listRuns() {
@@ -132,13 +157,17 @@ export function startPipelineRun(opts, broadcast) {
   } else {
     args.push("-profile", opts.engine === "podman" ? "podman" : "docker");
     if (opts.samples && opts.samples.length > 0) {
+      const staged = stageSafeFastqPaths(outDir, opts.samples);
       const ssPath = path.join(outDir, "samplesheet.v1.csv");
-      fs.writeFileSync(ssPath, buildSamplesheetCsv(runId, opts.samples));
+      const assay = opts.assay === "tngs" ? "tngs" : "wgs";
+      fs.writeFileSync(ssPath, buildSamplesheetCsv(runId, staged, assay));
       args.push("--input", toPosixOrWslPath(ssPath));
     }
     if (opts.pdstFile) args.push("--pdst_file", toPosixOrWslPath(opts.pdstFile));
-    if (opts.runPhylogeny === false) args.push("--run_phylogeny", "false");
-    if (opts.strictQc === false) {
+    if (opts.assay === "tngs" || opts.runPhylogeny === false) {
+      args.push("--run_phylogeny", "false");
+    }
+    if (opts.assay === "tngs" || opts.strictQc === false) {
       args.push("--qc_depth_metric", "target", "--min_mean_depth", "5", "--min_genome_cov_10x", "0", "--min_pct_mapped", "0");
     }
     args.push("-resume");
@@ -174,19 +203,22 @@ export function startPipelineRun(opts, broadcast) {
     runState.logs.push(clean);
     if (runState.logs.length > 200) runState.logs.shift();
 
-    // Parse Nextflow DSL2 stage transitions into friendly progress
-    if (/VALIDATE_SAMPLESHEET|GENERATE_TEST_READS/i.test(clean)) {
-      runState.stageIndex = 0; runState.progress = 15; runState.stageLabel = "Validasi Input";
-    } else if (/FASTP|FASTQC/i.test(clean)) {
-      runState.stageIndex = 1; runState.progress = 32; runState.stageLabel = "Pembersihan Read (fastp)";
-    } else if (/QC_GATE|H37RV_QC|KRAKEN2/i.test(clean)) {
-      runState.stageIndex = 2; runState.progress = 48; runState.stageLabel = "Kontrol Kualitas (QC Gate)";
-    } else if (/TBPROFILER|INTERPRET_RESISTANCE/i.test(clean)) {
-      runState.stageIndex = 3; runState.progress = 68; runState.stageLabel = "Profil Resistensi WHO v3";
-    } else if (/HETERORESISTANCE/i.test(clean)) {
-      runState.stageIndex = 4; runState.progress = 82; runState.stageLabel = "Skrining Heteroresistensi";
-    } else if (/PHYLOGENY|IQTREE|GENERATE_REPORTS|BUILD_MANIFESTS/i.test(clean)) {
-      runState.stageIndex = 5; runState.progress = 94; runState.stageLabel = "Filogenetik & Laporan PDF";
+    // Only advance stage progress on actual submitted/running tasks ([ab/12cd34] ...), NOT idle "[- ]" summary rows
+    const isTaskLine = /^\[[0-9a-f]{2}\/[0-9a-f]{6}\]/i.test(clean);
+    if (isTaskLine) {
+      if (/VALIDATE_SAMPLESHEET|GENERATE_TEST_READS/i.test(clean) && runState.stageIndex < 1) {
+        runState.stageIndex = 0; runState.progress = 15; runState.stageLabel = "Validate Input";
+      } else if (/FASTP|FASTQC/i.test(clean) && runState.stageIndex < 2) {
+        runState.stageIndex = 1; runState.progress = 32; runState.stageLabel = "Read Trimming (fastp)";
+      } else if (/QC_GATE|H37RV_QC|KRAKEN2/i.test(clean) && runState.stageIndex < 3) {
+        runState.stageIndex = 2; runState.progress = 48; runState.stageLabel = "Quality Gate";
+      } else if (/TBPROFILER|INTERPRET_RESISTANCE/i.test(clean) && runState.stageIndex < 4) {
+        runState.stageIndex = 3; runState.progress = 68; runState.stageLabel = "WHO v3 Resistance Profiling";
+      } else if (/HETERORESISTANCE/i.test(clean) && runState.stageIndex < 5) {
+        runState.stageIndex = 4; runState.progress = 82; runState.stageLabel = "Heteroresistance Screening";
+      } else if (/PHYLOGENY|IQTREE|GENERATE_REPORTS|BUILD_MANIFESTS/i.test(clean)) {
+        runState.stageIndex = 5; runState.progress = 94; runState.stageLabel = "Phylogeny & PDF Reports";
+      }
     }
     broadcast({ type: "run_update", run: serializeRun(runState) });
   };

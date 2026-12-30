@@ -18,11 +18,22 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
   const [folderPath, setFolderPath] = useState("");
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [localSamples, setLocalSamples] = useState<{ sample_id: string; fastq_1: string; fastq_2: string }[]>([]);
-  const [mode, setMode] = useState<"standard" | "custom">("standard");
+  const [assay, setAssay] = useState<"wgs" | "tngs">("wgs");
   const [strictQc, setStrictQc] = useState(true);
   const [hetScreen, setHetScreen] = useState(true);
   const [runPhylo, setRunPhylo] = useState(true);
   const [usePdst, setUsePdst] = useState(true);
+
+  const handleAssayChange = (next: "wgs" | "tngs") => {
+    setAssay(next);
+    if (next === "tngs") {
+      setStrictQc(false);
+      setRunPhylo(false);
+    } else {
+      setStrictQc(true);
+      setRunPhylo(true);
+    }
+  };
 
   const displayedSamples =
     localSamples.length > 0
@@ -187,28 +198,38 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
             </label>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: "var(--body)" }}>{t("Parameter Preset", "Mode Parameter")}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: "var(--body)" }}>
+                {t("Sequencing Type (Assay)", "Jenis Sekuensing (Assay)")}
+              </span>
               <div style={{ display: "flex", gap: 4, background: "var(--bg-hover)", padding: 3, borderRadius: 7, border: "1px solid var(--line)" }}>
-                {(["standard", "custom"] as const).map((m) => (
+                {(["wgs", "tngs"] as const).map((a) => (
                   <button
-                    key={m}
-                    onClick={() => setMode(m)}
+                    key={a}
+                    onClick={() => handleAssayChange(a)}
                     style={{
                       flex: 1,
                       padding: "6px 10px",
                       borderRadius: 5,
-                      border: mode === m ? "1px solid var(--line)" : "1px solid transparent",
-                      background: mode === m ? "#fff" : "transparent",
+                      border: assay === a ? "1px solid var(--line)" : "1px solid transparent",
+                      background: assay === a ? "#fff" : "transparent",
                       fontSize: 12,
-                      fontWeight: mode === m ? 600 : 500,
-                      color: mode === m ? "var(--ink)" : "var(--muted)",
+                      fontWeight: assay === a ? 600 : 500,
+                      color: assay === a ? "var(--ink)" : "var(--muted)",
                       cursor: "pointer",
                     }}
                   >
-                    {m === "standard" ? t("Standard WHO v3", "Standar WHO v3") : t("Custom", "Kustom")}
+                    {a === "wgs" ? "WGS (Whole-Genome)" : "tNGS (Deeplex / Amplicon)"}
                   </button>
                 ))}
               </div>
+              {assay === "tngs" && (
+                <span style={{ fontSize: 11.5, color: "var(--accent)", lineHeight: 1.45 }}>
+                  {t(
+                    "tNGS mode uses target-gene depth (min 5×), disables 95% whole-genome breadth gate, and skips WGS phylogeny.",
+                    "Mode tNGS memakai kedalaman gen target (min 5×), menonaktifkan batas cakupan 95% seluruh genom, dan melewati filogenetik WGS."
+                  )}
+                </span>
+              )}
             </div>
 
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, display: "flex", flexDirection: "column", gap: 14 }}>
@@ -242,6 +263,7 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
                   mode: localSamples.length > 0 ? "local" : "smoke_test",
                   engine: env?.container.engine || "docker",
                   samples: localSamples,
+                  assay,
                   strictQc,
                   runPhylogeny: runPhylo,
                 })

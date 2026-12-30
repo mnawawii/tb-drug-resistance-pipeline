@@ -53,9 +53,15 @@ export const MonitorPage: React.FC<Props> = ({ env, activeRun, cohort, onNavigat
         <>
           <strong style={{ fontSize: 15 }}>{t("Run Queue", "Antrean Proses")}</strong>
           <StatusDot
-            label={run.status === "running" ? t("1 active run", "1 proses aktif") : t("Completed", "Selesai")}
-            color={run.status === "running" ? "var(--accent)" : "var(--ok)"}
-            textColor="var(--muted)"
+            label={
+              run.status === "running"
+                ? t("1 active run", "1 proses aktif")
+                : run.status === "failed"
+                  ? t("Failed", "Gagal")
+                  : t("Completed", "Selesai")
+            }
+            color={run.status === "running" ? "var(--accent)" : run.status === "failed" ? "var(--err)" : "var(--ok)"}
+            textColor={run.status === "failed" ? "var(--err)" : "var(--muted)"}
           />
         </>
       }
