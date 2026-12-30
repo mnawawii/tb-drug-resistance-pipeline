@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../server/index.mjs";
@@ -7,6 +8,26 @@ import { startServer } from "../server/index.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = path.join(__dirname, "..", "web", "dist");
 const ICON_PATH = path.join(__dirname, "..", "build", "icon.png");
+const PREFS_PATH = path.join(os.homedir(), ".local", "share", "tb-guard", "prefs.json");
+
+function loadPrefs() {
+  try {
+    if (fs.existsSync(PREFS_PATH)) return JSON.parse(fs.readFileSync(PREFS_PATH, "utf8"));
+  } catch {
+    // ignore corrupt prefs
+  }
+  return {};
+}
+
+function savePrefs(patch) {
+  try {
+    const next = { ...loadPrefs(), ...patch };
+    fs.mkdirSync(path.dirname(PREFS_PATH), { recursive: true });
+    fs.writeFileSync(PREFS_PATH, JSON.stringify(next, null, 2));
+  } catch {
+    // ignore write errors
+  }
+}
 
 let mainWindow = null;
 let backendHandle = null;
@@ -38,21 +59,30 @@ async function createWindow() {
 
 ipcMain.handle("tb-guard:pick-folder", async () => {
   if (!mainWindow) return null;
+  const prefs = loadPrefs();
+  const defaultPath = prefs.lastFolder && fs.existsSync(prefs.lastFolder) ? prefs.lastFolder : undefined;
   const res = await dialog.showOpenDialog(mainWindow, {
-    title: "Pilih Folder Berisi File FASTQ (.fastq.gz)",
+    title: "Select Folder Containing FASTQ Files (.fastq.gz)",
+    defaultPath,
     properties: ["openDirectory"],
   });
-  return res.canceled ? null : res.filePaths[0] || null;
+  if (res.canceled || !res.filePaths[0]) return null;
+  const chosen = res.filePaths[0];
+  savePrefs({ lastFolder: chosen });
+  return chosen;
 });
 
 ipcMain.handle("tb-guard:save-pdf", async (_event, defaultName = "tb-guard-report.pdf") => {
   if (!mainWindow) return { saved: false };
+  const prefs = loadPrefs();
+  const baseDir = prefs.lastSaveDir && fs.existsSync(prefs.lastSaveDir) ? prefs.lastSaveDir : undefined;
   const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
-    title: "Simpan Laporan PDF (A4)",
-    defaultPath: defaultName,
+    title: "Save A4 PDF Report",
+    defaultPath: baseDir ? path.join(baseDir, defaultName) : defaultName,
     filters: [{ name: "PDF Document", extensions: ["pdf"] }],
   });
   if (canceled || !filePath) return { saved: false };
+  savePrefs({ lastSaveDir: path.dirname(filePath) });
   const pdfBuffer = await mainWindow.webContents.printToPDF({
     pageSize: "A4",
     printBackground: true,
