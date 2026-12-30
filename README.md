@@ -1,6 +1,7 @@
 # tb-drug-resistance-pipeline
 
 [![CI - TB Drug Resistance Pipeline](https://github.com/mnawawii/tb-drug-resistance-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/mnawawii/tb-drug-resistance-pipeline/actions/workflows/ci.yml)
+[![Desktop UI - TB-Guard](https://img.shields.io/badge/TB--Guard%20Desktop%20UI-Under%20Development%20(Beta)-d97706)](#desktop-application-tb-guard--under-active-development)
 
 > **Research Use Only:** This repository is a bioinformatics research and portfolio project built exclusively on public sequencing and phenotypic datasets. It is **not** a validated clinical diagnostic tool and must **not** be used for patient diagnosis or treatment decisions.
 
@@ -12,7 +13,28 @@ This pipeline processes paired-end Illumina WGS reads from the public **CRyPTIC 
 
 > **One-command quick start (synthetic H37Rv CI smoke test):** `nextflow run main.nf -profile test,docker`
 >
-> **Zero-CLI Desktop App (`desktop-app/`):** Prefer a graphical interface? **TB-Guard** provides a cross-platform desktop workbench (English default, switchable to Bahasa Indonesia) for Linux (`.rpm`, `.AppImage`, `.deb`), macOS (`.dmg`), and Windows (`.exe` + automatic WSL2 bridge) with guided FASTQ pairing, live pipeline monitoring, Wilson 95% CI & Core-SNP visualizations, and monochrome A4 print-to-PDF reports. See [`desktop-app/README.md`](desktop-app/README.md).
+> **Zero-CLI Desktop App (`desktop-app/` — Under Active Development / Beta):** Prefer a graphical interface? **TB-Guard** provides a cross-platform desktop workbench (English default, switchable to Bahasa Indonesia) for Linux (`.rpm`, `.AppImage`, `.deb`), macOS (`.dmg`), and Windows (`.exe` + automatic WSL2 bridge) with guided FASTQ pairing, WGS & tNGS (Deeplex/Amplicon) modes, 13-drug WHO v3 matrix, Wilson 95% CI & Core-SNP visualizations, and monochrome A4 print-to-PDF reports. See the [Desktop Application preview below](#desktop-application-tb-guard--under-active-development) or [`desktop-app/README.md`](desktop-app/README.md).
+
+## Desktop Application (TB-Guard — Under Active Development)
+
+> [!WARNING]
+> **Under Active Development (Beta / Work in Progress):** The `desktop-app/` graphical workbench (**TB-Guard**) is currently in active development. Features, layouts, and packaging (Linux `.rpm`/`.AppImage`/`.deb`, macOS `.dmg`, Windows `.exe` + WSL2) are still evolving and being tested on real WGS and tNGS (Deeplex Myc-TB) cohorts. **Research Use Only — not for clinical diagnosis.**
+
+TB-Guard wraps this Nextflow DSL2 pipeline in a local zero-CLI desktop application (English default, switchable to Bahasa Indonesia) covering onboarding & automated tool setup, local FASTQ folder pairing, WGS & tNGS (`tngs_amplicon`) modes, live Nextflow run monitoring, a full **13-drug WHO v3** susceptibility matrix (`RIF, INH, EMB, PZA, LEV, MXF, BDQ, LZD, CFZ, DLM, AMI, STM, ETH`), Wilson 95% CI & Core-SNP phylogeny visualizations, and monochrome A4 print-to-PDF reports.
+
+| Welcome & Environment Readiness | New Analysis (Split-Pane Setup) |
+| :---: | :---: |
+| ![TB-Guard Welcome Screen](desktop-app/docs/screenshots/01-welcome.png) | ![TB-Guard New Analysis](desktop-app/docs/screenshots/02-new-analysis.png) |
+
+| Cohort Results & Sample Inspector | Validation (Wilson 95% CI) & Core-SNP Tree |
+| :---: | :---: |
+| ![TB-Guard Results Matrix](desktop-app/docs/screenshots/03-results-matrix.png) | ![TB-Guard Validation & Phylogeny](desktop-app/docs/screenshots/04-validation-phylogeny.png) |
+
+<p align="center">
+  <img src="desktop-app/docs/screenshots/05-report-a4-sample.png" alt="TB-Guard Monochrome A4 Sample Report" width="460" />
+</p>
+
+See [`desktop-app/README.md`](desktop-app/README.md) for local build and multi-OS packaging instructions.
 
 ## Workflow Architecture & Shared Modules
 
