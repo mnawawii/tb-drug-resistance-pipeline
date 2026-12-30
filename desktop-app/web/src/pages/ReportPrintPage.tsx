@@ -103,7 +103,13 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <span style={{ color: "#666", width: 120 }}>{t("QC Status", "Status QC")}</span><span>:</span>
-                <strong>{sample.qc_status === "PASS" ? t("PASS", "LOLOS (PASS)") : t("FAIL", "GAGAL (FAIL)")}</strong>
+                <strong>
+                  {sample.qc_status === "PASS"
+                    ? t("PASS", "LOLOS (PASS)")
+                    : sample.qc_status === "WARN"
+                      ? "WARN"
+                      : t("FAIL", "GAGAL (FAIL)")}
+                </strong>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <span style={{ color: "#666", width: 120 }}>{t("Classification", "Klasifikasi")}</span><span>:</span>
@@ -191,10 +197,7 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
               <h2 style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>{t("2. Analysis Notes", "2. Catatan Analisis")}</h2>
               {sample.hetNote ? (
                 <p style={{ margin: 0, fontSize: 12, color: "#333", lineHeight: 1.65 }}>
-                  * {t(
-                    "Heteroresistance (Ethambutol): Variant embB p.Gln497Arg detected at 9.18% allele frequency (98× depth, dual-strand support) in mixed lineage 4.1.2.1;4.3.3. Because it falls below TB-Profiler's default 10% cutoff, the primary call remains Susceptible; flagged for research interpretation.",
-                    `Heteroresistensi (${sample.hetNote.drug}): ${sample.hetNote.detail}`
-                  )}
+                  * {t(`Heteroresistance (${sample.hetNote.drug})`, `Heteroresistensi (${sample.hetNote.drug})`)}: {sample.hetNote.detail}
                 </p>
               ) : (
                 <p style={{ margin: 0, fontSize: 12, color: "#333", lineHeight: 1.65 }}>
