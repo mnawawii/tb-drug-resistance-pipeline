@@ -95,9 +95,17 @@ export async function checkEnvironment() {
 
   let containersReady = false;
   if (containerRuntime.ok) {
-    const imgCheck = await runCheck(containerRuntime.engine, ["images", "--format", "{{.Repository}}:{{.Tag}}"]);
-    if (imgCheck.ok && imgCheck.detail.includes("tb-profiler")) {
-      containersReady = true;
+    try {
+      const { stdout } = await execFileAsync(
+        containerRuntime.engine,
+        ["images", "--format", "{{.Repository}}:{{.Tag}}"],
+        { env: getAugmentedEnv(), timeout: 6000 }
+      );
+      if (stdout && stdout.includes("tb-profiler")) {
+        containersReady = true;
+      }
+    } catch {
+      containersReady = false;
     }
   }
 

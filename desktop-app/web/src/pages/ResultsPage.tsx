@@ -50,10 +50,10 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
           <button
             className="btn btn-outline"
             onClick={() => {
-              const blob = new Blob([JSON.stringify(cohort, null, 2)], { type: "application/json" });
+              const id = cohort?.batchId || "CRYPTIC-BENCHMARK-30";
               const a = document.createElement("a");
-              a.href = URL.createObjectURL(blob);
-              a.download = `${cohort?.batchId || "cohort"}.manifest.v1.json`;
+              a.href = `/api/manifest?runId=${encodeURIComponent(id)}`;
+              a.download = `batch_${id}.manifest.v1.json`;
               a.click();
             }}
           >

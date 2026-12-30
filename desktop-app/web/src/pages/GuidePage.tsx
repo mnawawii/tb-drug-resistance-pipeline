@@ -8,6 +8,8 @@ interface Props {
   tab: "workflow" | "install";
   env: EnvStatus | null;
   setupLogs: string[];
+  setupBusyTarget: string | null;
+  onSetSetupBusy: (target: string | null) => void;
   onClearSetupLogs: () => void;
   onRefreshEnv: () => void;
   onNavigate: (p: PageId) => void;
@@ -18,6 +20,8 @@ export const GuidePage: React.FC<Props> = ({
   tab,
   env,
   setupLogs,
+  setupBusyTarget,
+  onSetSetupBusy,
   onClearSetupLogs,
   onRefreshEnv,
   onNavigate,
@@ -25,33 +29,36 @@ export const GuidePage: React.FC<Props> = ({
 }) => {
   const { t } = useI18n();
   const [section, setSection] = useState<"workflow" | "install" | "fastq" | "qc">(tab);
-  const [busy, setBusy] = useState<string | null>(null);
+  const busy = setupBusyTarget;
 
   const handleInstallNextflow = async () => {
     onClearSetupLogs();
-    setBusy("nextflow");
-    await api.installNextflow();
-    setTimeout(() => {
-      onRefreshEnv();
-      setBusy(null);
-    }, 3000);
+    onSetSetupBusy("nextflow");
+    try {
+      await api.installNextflow();
+    } catch {
+      onSetSetupBusy(null);
+    }
   };
 
   const handlePullContainers = async () => {
     onClearSetupLogs();
-    setBusy("containers");
-    await api.pullContainers(env?.container.engine || "docker");
-    setTimeout(() => setBusy(null), 2000);
+    onSetSetupBusy("containers");
+    try {
+      await api.pullContainers(env?.container.engine || "docker");
+    } catch {
+      onSetSetupBusy(null);
+    }
   };
 
   const handleInstallKraken2 = async () => {
     onClearSetupLogs();
-    setBusy("kraken2");
-    await api.installKraken2();
-    setTimeout(() => {
-      onRefreshEnv();
-      setBusy(null);
-    }, 3000);
+    onSetSetupBusy("kraken2");
+    try {
+      await api.installKraken2();
+    } catch {
+      onSetSetupBusy(null);
+    }
   };
 
   const toc = [
@@ -171,8 +178,8 @@ export const GuidePage: React.FC<Props> = ({
                       "04",
                       t("Review resistance calls and export A4 PDF reports", "Tinjau hasil resistensi dan ekspor laporan PDF"),
                       t(
-                        "Inspect the 6-drug susceptibility matrix (R/S/S*), heteroresistance flags, pDST validation plots, and save monochrome print-ready A4 PDF reports.",
-                        "Lihat ringkasan 6 obat (R/S/S*), catatan heteroresistensi pada panel kanan, serta grafik validasi pDST. Unduh laporan cetak A4 PDF siap print."
+                        "Inspect the 13-drug susceptibility matrix (R/S/U/S*), heteroresistance flags, pDST validation plots, and save monochrome print-ready A4 PDF reports.",
+                        "Lihat ringkasan 13 obat (R/S/U/S*), catatan heteroresistensi pada panel kanan, serta grafik validasi pDST. Unduh laporan cetak A4 PDF siap print."
                       ),
                     ],
                   ].map(([num, title, desc], i) => (
@@ -405,8 +412,8 @@ export const GuidePage: React.FC<Props> = ({
                 </h1>
                 <p style={{ margin: 0, color: "var(--body)", lineHeight: 1.65 }}>
                   {t(
-                    "Every sample passes a formal WGS QC Gate: median depth ≥ 30×, mapped reads ≥ 90%, genome ≥10× breadth ≥ 95%, and non-MTBC contamination ≤ 5%. FAIL samples automatically bypass resistance profiling. In the 6-drug table: R = Resistant (WHO Group 1/2), S = Susceptible, and S* = Exploratory heteroresistance flag (3%–25% AF).",
-                    "Setiap sampel melewati gerbang kualitas (QC Gate): kedalaman median ≥ 30×, read terpetakan ≥ 90%, cakupan genom 10× ≥ 95%, dan kontaminasi non-MTBC ≤ 5%. Sampel FAIL otomatis dilewati dari prediksi resistensi. Pada tabel 6 obat: R = Resisten (WHO Grup 1/2), S = Sensitif, dan S* = Tanda heteroresistensi eksploratori (3%–25% AF)."
+                    "Every sample passes a formal WGS QC Gate: median depth ≥ 30×, mapped reads ≥ 90%, genome ≥10× breadth ≥ 95%, and non-MTBC contamination ≤ 5%. FAIL samples automatically bypass resistance profiling. In the 13-drug table: R = Resistant (WHO Group 1/2), S = Susceptible, U = Uncertain (WHO Group 3), and S* = Exploratory heteroresistance flag (3%–25% AF).",
+                    "Setiap sampel melewati gerbang kualitas (QC Gate): kedalaman median ≥ 30×, read terpetakan ≥ 90%, cakupan genom 10× ≥ 95%, dan kontaminasi non-MTBC ≤ 5%. Sampel FAIL otomatis dilewati dari prediksi resistensi. Pada tabel 13 obat: R = Resisten (WHO Grup 1/2), S = Sensitif, U = Belum Pasti (WHO Grup 3), dan S* = Tanda heteroresistensi eksploratori (3%–25% AF)."
                   )}
                 </p>
               </div>

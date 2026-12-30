@@ -15,6 +15,7 @@ interface Props {
 export const ValidationPage: React.FC<Props> = ({ env, cohort, onNavigate }) => {
   const { t } = useI18n();
   const rows = cohort?.validation || [];
+  const isRealNoPdst = Boolean(cohort?.isRealRun) && rows.length === 0;
 
   return (
     <WorkbenchShell
@@ -26,23 +27,57 @@ export const ValidationPage: React.FC<Props> = ({ env, cohort, onNavigate }) => 
         <>
           <strong style={{ fontSize: 15 }}>{t("Validation & Tree", "Validasi & Pohon")}</strong>
           <span className="mono" style={{ fontSize: 13, color: "var(--muted)" }}>
-            / {cohort?.batchId || "CRYPTIC-COHORT-30"} (n = {cohort?.qcPassed ?? 29})
+            / {cohort?.batchId || "CRYPTIC-COHORT-30"} (n = {cohort?.qcPassed ?? 0})
           </span>
         </>
       }
       topRight={
         <button className="btn btn-primary" onClick={() => onNavigate("report_batch")}>
           <Icon name="printer" size={14} color="#fff" />
-          <span>{t("Validation A4 PDF Report", "Laporan Validasi A4 PDF")}</span>
+          <span>{t("Batch A4 PDF Report", "Laporan Batch A4 PDF")}</span>
         </button>
       }
     >
+      {isRealNoPdst ? (
+        <div style={{ padding: "36px 40px", maxWidth: 820, display: "flex", flexDirection: "column", gap: 18 }}>
+          <div>
+            <h1 style={{ margin: "0 0 6px", fontSize: 20, fontWeight: 700 }}>
+              {t("No pDST Validation Attached to This Batch", "Tidak Ada Data Validasi pDST pada Batch Ini")}
+            </h1>
+            <p style={{ margin: 0, fontSize: 14, color: "var(--body)", lineHeight: 1.65 }}>
+              {t(
+                `Batch ${cohort?.batchId} (${cohort?.totalSamples ?? 0} local isolates) was analyzed without a phenotypic DST (phenotypes.csv) reference table. Sensitivity, specificity, and discordance hypotheses are only computed when pDST data is supplied.`,
+                `Batch ${cohort?.batchId} (${cohort?.totalSamples ?? 0} isolat lokal) dianalisis tanpa file referensi kultur fenotipik (phenotypes.csv). Sensitivitas, spesifisitas, dan hipotesis diskordan hanya dihitung ketika data pDST dilampirkan.`
+              )}
+            </p>
+          </div>
+          <div className="left-callout">
+            <strong style={{ fontSize: 13, display: "block", marginBottom: 4 }}>
+              {t("How to run genotype-vs-pDST validation", "Cara menjalankan validasi genotipe vs pDST")}
+            </strong>
+            <p style={{ margin: 0, fontSize: 13, color: "var(--body)", lineHeight: 1.55 }}>
+              {t(
+                "Enable 'pDST Validation (Optional phenotypes.csv)' in New Analysis and provide the path to your phenotypes.csv file, or open the 30-isolate CRyPTIC benchmark from Overview to explore the full Wilson 95% CI validation and phylogeny demo.",
+                "Aktifkan opsi 'Validasi Kultur pDST (Opsional phenotypes.csv)' di halaman Analisis Baru dan isi path file phenotypes.csv Anda, atau buka kohort benchmark 30 isolat CRyPTIC dari Ringkasan untuk melihat contoh lengkap validasi Wilson 95% CI dan pohon filogenetik."
+              )}
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: 10 }}>
+            <button className="btn btn-primary" onClick={() => onNavigate("results")}>
+              {t("Back to Results & Drugs", "Kembali ke Hasil & Obat")}
+            </button>
+            <button className="btn btn-outline" onClick={() => onNavigate("home")}>
+              {t("Open Overview", "Buka Ringkasan")}
+            </button>
+          </div>
+        </div>
+      ) : (
       <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
         <div style={{ flex: "0 0 52%", overflowY: "auto", padding: "28px 32px", borderRight: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: 18 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
             <div>
               <strong style={{ fontSize: 16, display: "block" }}>
-                {t("Genotype vs pDST Validation (n = 29)", "Validasi Genotipe vs Kultur pDST (n = 29)")}
+                {t(`Genotype vs pDST Validation (n = ${cohort?.qcPassed ?? 29})`, `Validasi Genotipe vs Kultur pDST (n = ${cohort?.qcPassed ?? 29})`)}
               </strong>
               <span style={{ fontSize: 12, color: "var(--muted)" }}>
                 {t("Wilson 95% confidence intervals across 6 antitubercular drugs.", "Interval kepercayaan Wilson 95% pada 6 antibiotik utama.")}
@@ -139,6 +174,7 @@ export const ValidationPage: React.FC<Props> = ({ env, cohort, onNavigate }) => 
           </div>
         </div>
       </div>
+      )}
     </WorkbenchShell>
   );
 };

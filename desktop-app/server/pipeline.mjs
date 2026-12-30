@@ -10,7 +10,7 @@ const activeRuns = new Map();
  */
 export function scanFastqFolder(folderPath) {
   if (!folderPath || !fs.existsSync(folderPath)) {
-    return { error: "Folder tidak ditemukan.", samples: [] };
+    return { error: "Folder not found.", samples: [] };
   }
   const files = fs.readdirSync(folderPath).filter((f) => /\.(fastq|fq)(\.gz)?$/i.test(f)).sort();
   const pairs = new Map();
@@ -135,16 +135,24 @@ function formatElapsed(start, end) {
   const sec = Math.max(0, Math.floor(((end || Date.now()) - start) / 1000));
   const m = Math.floor(sec / 60);
   const s = sec % 60;
-  return `${m}m ${String(s).padStart(2, "0")}d`;
+  return `${m}m ${String(s).padStart(2, "0")}s`;
 }
 
 export function getRunDetail(runId) {
   return activeRuns.get(runId) || null;
 }
 
+function sanitizeBatchId(raw) {
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return cleaned || `RUN-${Date.now()}`;
+}
+
 export function startPipelineRun(opts, broadcast) {
   ensureAppDirs();
-  const runId = opts.batchId || `RUN-${Date.now()}`;
+  const runId = sanitizeBatchId(opts.batchId);
   const outDir = path.join(RUNS_DIR, runId);
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -190,8 +198,8 @@ export function startPipelineRun(opts, broadcast) {
     status: "running",
     progress: 5,
     stageIndex: 0,
-    stageLabel: "Validasi Input",
-    qcSummary: "Menunggu hasil QC...",
+    stageLabel: "Validate Input",
+    qcSummary: "Waiting for QC results...",
     startedAt: Date.now(),
     endedAt: null,
     command: `nextflow ${args.join(" ")}`,
@@ -244,14 +252,14 @@ export function startPipelineRun(opts, broadcast) {
       )
     : spawn("nextflow", args, { cwd: outDir, env: getAugmentedEnv() });
   runState.child = child;
-  pushLog(`Menjalankan: ${runState.command}`);
+  pushLog(`Running: ${runState.command}`);
 
   child.stdout.on("data", (d) => d.toString().split(/\r?\n/).forEach(pushLog));
   child.stderr.on("data", (d) => d.toString().split(/\r?\n/).forEach(pushLog));
   child.on("error", (err) => {
     runState.status = "failed";
     runState.endedAt = Date.now();
-    pushLog(`Gagal memulai Nextflow: ${err.message}. Pastikan Nextflow sudah terpasang di menu Panduan -> Instalasi Tools.`);
+    pushLog(`Failed to start Nextflow: ${err.message}. Install Nextflow in User Guide -> Tools & Environment Setup.`);
     broadcast({ type: "run_update", run: serializeRun(runState) });
   });
   child.on("close", (code) => {
@@ -259,7 +267,7 @@ export function startPipelineRun(opts, broadcast) {
     if (runState.status === "running") {
       runState.status = code === 0 ? "completed" : "failed";
       runState.progress = code === 0 ? 100 : runState.progress;
-      runState.stageLabel = code === 0 ? "Selesai — Laporan siap dibuka" : `Berhenti dengan kode ${code}`;
+      runState.stageLabel = code === 0 ? "Completed — Reports ready" : `Exited with code ${code}`;
       broadcast({ type: "run_update", run: serializeRun(runState) });
     }
   });
@@ -272,7 +280,7 @@ export function stopPipelineRun(runId, broadcast) {
   if (!r || !r.child) return false;
   r.status = "stopped";
   r.endedAt = Date.now();
-  r.stageLabel = "Dihentikan oleh pengguna (dapat dilanjutkan dengan -resume)";
+  r.stageLabel = "Stopped by user (resumable with -resume)";
   r.child.kill("SIGINT");
   broadcast({ type: "run_update", run: serializeRun(r) });
   return true;

@@ -22,9 +22,9 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
   const [strictQc, setStrictQc] = useState(true);
   const [useKraken2, setUseKraken2] = useState(false);
   const [kraken2DbPath, setKraken2DbPath] = useState("");
-  const [hetScreen, setHetScreen] = useState(true);
   const [runPhylo, setRunPhylo] = useState(true);
-  const [usePdst, setUsePdst] = useState(true);
+  const [usePdst, setUsePdst] = useState(false);
+  const [pdstFile, setPdstFile] = useState("");
 
   const handleAssayChange = (next: "wgs" | "tngs") => {
     setAssay(next);
@@ -236,14 +236,14 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
 
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, display: "flex", flexDirection: "column", gap: 14 }}>
               {[
-                { label: t("Strict WGS Quality Gate", "Gerbang Kualitas WGS Ketat"), desc: t("Automatically excludes samples <30× depth or <95% 10× coverage.", "Otomatis menyaring sampel <30× kedalaman atau <95% cakupan 10×."), val: strictQc, set: setStrictQc },
-                { label: t("Kraken2 Contamination Screening (Optional)", "Skrining Kontaminasi Kraken2 (Opsional)"), desc: env?.kraken2.ok ? t("Uses local Kraken2 DB to flag non-MTBC contamination in QC Gate.", "Memakai DB Kraken2 lokal untuk menandai kontaminasi non-MTBC di QC Gate.") : t("Requires local Kraken2 DB (~8 GB, install in User Guide → Tools Setup or set path below).", "Membutuhkan DB Kraken2 lokal (~8 GB, unduh di Panduan → Instalasi Tools atau isi path di bawah)."), val: useKraken2, set: setUseKraken2 },
-                { label: t("Heteroresistance Screening (3%–25%)", "Skrining Heteroresistensi (3%–25%)"), desc: t("Flags minority subpopulations without altering primary S/R calls.", "Menandai sub-populasi minor tanpa mengubah hasil S/R utama."), val: hetScreen, set: setHetScreen },
-                { label: t("Core-SNP Phylogeny & Clusters", "Pohon Filogenetik Core-SNP"), desc: t("Runs IQ-TREE ML phylogeny and 5/12-SNP single-linkage clusters.", "Analisis IQ-TREE dan pengelompokan klaster 5 & 12 SNP."), val: runPhylo, set: setRunPhylo },
-                { label: t("pDST Validation (phenotypes.csv)", "Validasi Kultur pDST (phenotypes.csv)"), desc: t("Computes sensitivity & specificity with Wilson 95% confidence intervals.", "Hitung sensitivitas & spesifisitas dengan Wilson 95% CI."), val: usePdst, set: setUsePdst },
+                { label: t("Strict WGS Quality Gate", "Gerbang Kualitas WGS Ketat"), desc: t("Automatically excludes samples <30× depth or <95% 10× coverage.", "Otomatis menyaring sampel <30× kedalaman atau <95% cakupan 10×."), val: strictQc, set: setStrictQc, disabled: false },
+                { label: t("Kraken2 Contamination Screening (Optional)", "Skrining Kontaminasi Kraken2 (Opsional)"), desc: env?.kraken2.ok ? t("Uses local Kraken2 DB to flag non-MTBC contamination in QC Gate.", "Memakai DB Kraken2 lokal untuk menandai kontaminasi non-MTBC di QC Gate.") : t("Requires local Kraken2 DB (~8 GB, install in User Guide → Tools Setup or set path below).", "Membutuhkan DB Kraken2 lokal (~8 GB, unduh di Panduan → Instalasi Tools atau isi path di bawah)."), val: useKraken2, set: setUseKraken2, disabled: false },
+                { label: t("Heteroresistance Screening (3%–25%, Built-in)", "Skrining Heteroresistensi (3%–25%, Bawaan)"), desc: t("Always runs alongside WHO v3 profiling; flags minority subpopulations without altering primary S/R calls.", "Selalu aktif bersama profil WHO v3; menandai sub-populasi minor tanpa mengubah hasil S/R utama."), val: true, set: () => {}, disabled: true },
+                { label: t("Core-SNP Phylogeny & Clusters", "Pohon Filogenetik Core-SNP"), desc: t("Runs IQ-TREE ML phylogeny and 5/12-SNP single-linkage clusters.", "Analisis IQ-TREE dan pengelompokan klaster 5 & 12 SNP."), val: runPhylo, set: setRunPhylo, disabled: false },
+                { label: t("pDST Validation (Optional phenotypes.csv)", "Validasi Kultur pDST (Opsional phenotypes.csv)"), desc: t("Attach a local phenotypes.csv file to compute sensitivity & specificity with Wilson 95% CI.", "Lampirkan file phenotypes.csv lokal untuk menghitung sensitivitas & spesifisitas (Wilson 95% CI)."), val: usePdst, set: setUsePdst, disabled: false },
               ].map((opt) => (
-                <label key={opt.label} style={{ display: "flex", gap: 10, cursor: "pointer", alignItems: "flex-start" }}>
-                  <input type="checkbox" checked={opt.val} onChange={(e) => opt.set(e.target.checked)} style={{ marginTop: 3, accentColor: "var(--ink)" }} />
+                <label key={opt.label} style={{ display: "flex", gap: 10, cursor: opt.disabled ? "default" : "pointer", alignItems: "flex-start", opacity: opt.disabled ? 0.85 : 1 }}>
+                  <input type="checkbox" checked={opt.val} disabled={opt.disabled} onChange={(e) => opt.set(e.target.checked)} style={{ marginTop: 3, accentColor: "var(--ink)" }} />
                   <div>
                     <strong style={{ fontSize: 13, display: "block" }}>{opt.label}</strong>
                     <span style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.45 }}>{opt.desc}</span>
@@ -264,12 +264,28 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
                   />
                 </label>
               )}
+              {usePdst && (
+                <label style={{ display: "flex", flexDirection: "column", gap: 5, paddingLeft: 24 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--body)" }}>
+                    {t("pDST CSV File Path (phenotypes.csv)", "Path File CSV pDST (phenotypes.csv)")}
+                  </span>
+                  <input
+                    value={pdstFile}
+                    onChange={(e) => setPdstFile(e.target.value)}
+                    placeholder="/home/user/data/phenotypes.csv"
+                    className="mono"
+                    style={{ padding: "7px 10px", borderRadius: 6, border: "1px solid var(--line-strong)", fontSize: 11.5, background: "#fff" }}
+                  />
+                </label>
+              )}
             </div>
           </div>
 
           <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, display: "flex", flexDirection: "column", gap: 12 }}>
             <code className="mono" style={{ fontSize: 11, color: "var(--muted)", wordBreak: "break-all" }}>
-              nextflow run main.nf -profile {env?.container.engine || "docker"} --batch_id {batchId}{useKraken2 ? ` --kraken2_db ${kraken2DbPath.trim() || env?.kraken2.path || "~/.local/share/tb-guard/kraken2_db"}` : ""} -resume
+              {localSamples.length > 0
+                ? `nextflow run main.nf -profile ${env?.container.engine || "docker"} --batch_id ${batchId}${useKraken2 ? ` --kraken2_db ${kraken2DbPath.trim() || env?.kraken2.path || "~/.local/share/tb-guard/kraken2_db"}` : ""}${usePdst && pdstFile.trim() ? ` --pdst_file ${pdstFile.trim()}` : ""} -resume`
+                : `nextflow run main.nf -profile test,docker --batch_id ${batchId}`}
             </code>
             <button
               className="btn btn-primary"
@@ -284,11 +300,14 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
                   strictQc,
                   useKraken2,
                   kraken2DbPath: kraken2DbPath.trim(),
+                  pdstFile: usePdst ? pdstFile.trim() : "",
                   runPhylogeny: runPhylo,
                 })
               }
             >
-              {t(`Run Analysis (${totalCount} Samples)`, `Jalankan Analisis (${totalCount} Sampel)`)}
+              {localSamples.length > 0
+                ? t(`Run Analysis (${localSamples.length} Local Samples)`, `Jalankan Analisis (${localSamples.length} Sampel Lokal)`)
+                : t("Run Synthetic H37Rv Smoke Test (3 Samples)", "Jalankan Uji Coba Sintetis H37Rv (3 Sampel)")}
             </button>
           </div>
         </aside>

@@ -2,7 +2,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkEnvironment, installNextflowAndPipeline, pullBioContainers, installKraken2Db } from "./env.mjs";
+import { checkEnvironment, installNextflowAndPipeline, pullBioContainers, installKraken2Db, RUNS_DIR } from "./env.mjs";
 import { loadCrypticCohortData, loadRunCohortData } from "./data.mjs";
 import { scanFastqFolder, listRuns, getRunDetail, startPipelineRun, stopPipelineRun, serializeRun } from "./pipeline.mjs";
 
@@ -125,6 +125,29 @@ export function createTbGuardServer(webDistDir = WEB_DIST) {
       const runId = url.searchParams.get("runId");
       const data = runId ? loadRunCohortData(runId) : loadCrypticCohortData();
       return sendJson(res, data ? 200 : 404, data || { error: "Run manifest not found" });
+    }
+
+    if (pathname === "/api/manifest" && req.method === "GET") {
+      const runId = url.searchParams.get("runId") || "";
+      if (runId && runId !== "CRYPTIC-BENCHMARK-30") {
+        const safeId = path.basename(runId);
+        const manifestsDir = path.join(RUNS_DIR, safeId, "results", "manifests");
+        if (fs.existsSync(manifestsDir)) {
+          const batchFile = fs.readdirSync(manifestsDir).find((f) => f.startsWith("batch_") && f.endsWith(".manifest.v1.json"));
+          if (batchFile) {
+            const raw = fs.readFileSync(path.join(manifestsDir, batchFile), "utf8");
+            res.writeHead(200, {
+              "Content-Type": "application/json; charset=utf-8",
+              "Content-Disposition": `attachment; filename="${batchFile}"`,
+              "Access-Control-Allow-Origin": "*",
+            });
+            res.end(raw);
+            return;
+          }
+        }
+      }
+      const fallback = loadCrypticCohortData();
+      return sendJson(res, 200, fallback);
     }
 
     if (pathname === "/api/runs" && req.method === "GET") {

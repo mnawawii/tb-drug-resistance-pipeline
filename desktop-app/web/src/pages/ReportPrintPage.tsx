@@ -313,7 +313,69 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
         </article>
       )}
 
-      {kind === "batch" && cohort && (
+      {kind === "batch" && cohort && (() => {
+        const samples = cohort.samples || [];
+        const qcPassPct = cohort.totalSamples > 0 ? ((cohort.qcPassed / cohort.totalSamples) * 100).toFixed(1) : "0.0";
+        const susCount = samples.filter((s) => s.qc_status !== "FAIL" && s.drtype === "Susceptible").length;
+        const rrCount = samples.filter((s) => s.drtype === "RR-TB").length;
+        const mdrCount = samples.filter((s) => s.drtype === "MDR-TB").length;
+        const preXdrCount = samples.filter((s) => s.drtype === "Pre-XDR-TB").length;
+        const xdrCount = samples.filter((s) => s.drtype === "XDR-TB").length;
+
+        const drugSummaryRows: { code: DrugCode; label: string; r: number; u: number; s: number }[] = (
+          [
+            ["RIF", t("Rifampicin", "Rifampisin")],
+            ["INH", "Isoniazid"],
+            ["EMB", t("Ethambutol", "Etambutol")],
+            ["PZA", t("Pyrazinamide", "Pirazinamid")],
+            ["LEV", t("Levofloxacin", "Levofloksasin")],
+            ["MXF", t("Moxifloxacin", "Moksifloksasin")],
+            ["BDQ", t("Bedaquiline", "Bedakuilin")],
+            ["LZD", "Linezolid"],
+            ["CFZ", t("Clofazimine", "Klofazimin")],
+            ["DLM", "Delamanid"],
+            ["AMI", t("Amikacin", "Amikasin")],
+            ["STM", t("Streptomycin", "Streptomisin")],
+            ["ETH", t("Ethionamide", "Etionamid")],
+          ] as [DrugCode, string][]
+        ).map(([code, label]) => {
+          let r = 0, u = 0, s = 0;
+          for (const smp of samples) {
+            if (smp.qc_status === "FAIL") continue;
+            const c = smp.drugs[code];
+            if (c === "R") r++;
+            else if (c === "U") u++;
+            else if (c === "S" || c === "S*") s++;
+          }
+          return { code, label, r, u, s };
+        });
+
+        const reviewRows = cohort.isRealRun
+          ? samples
+              .filter((s) => s.qc_status !== "PASS" || s.hetNote != null || (s.kraken2 && (s.kraken2.status !== "PASS" || s.kraken2.ntmDetected)))
+              .map((s) => {
+                const flags: string[] = [];
+                if (s.qc_status === "FAIL") flags.push(`QC Fail (${s.qc_flags})`);
+                else if (s.qc_status === "WARN") flags.push(`QC Warn (${s.qc_flags})`);
+                if (s.hetNote) flags.push(`Heteroresistance: ${s.hetNote.drug} (${s.hetNote.variant}, ${s.hetNote.af})`);
+                if (s.kraken2 && (s.kraken2.status !== "PASS" || s.kraken2.ntmDetected)) {
+                  flags.push(`Kraken2: ${s.kraken2.nonMtbcPct.toFixed(2)}% non-MTBC (${s.kraken2.status})`);
+                }
+                return {
+                  id: s.sample_id,
+                  st: s.qc_status === "FAIL" ? t("QC Fail", "Gagal QC") : s.qc_status === "WARN" ? "QC Warn" : t("Review", "Tinjau"),
+                  isRed: s.qc_status === "FAIL",
+                  note: flags.join("; "),
+                };
+              })
+          : [
+              { id: "ERR2184327", st: t("QC Fail", "Gagal QC"), isRed: true, note: t("Genome ≥10× coverage 87.29% (GC-bias dropout); excluded from primary validation.", "Cakupan genom ≥10× hanya 87.29% (GC-bias); dikecualikan dari validasi.") },
+              { id: "ERR4796869", st: "6/6 FP", isRed: true, note: t("Phenotypically pan-susceptible yet carrying AF=1.0 canonical mutations (suspected sample swap).", "Fenotipe sensitif penuh namun membawa mutasi kanonik AF=1.0 (dugaan sampel tertukar).") },
+              { id: "ERR4809063", st: "6/6 FN", isRed: true, note: t("Phenotypically high-MIC XDR yet wild-type at 94× depth (suspected sample swap).", "Fenotipe XDR MIC tinggi namun genotipe wild-type pada 94× (dugaan sampel tertukar).") },
+              { id: "ERR4813953", st: "Hetero EMB", isRed: false, note: t("Mixed infection (4.1.2.1;4.3.3); embB p.Gln497Arg detected at 9.18% AF (98×).", "Infeksi campuran (4.1.2.1;4.3.3); embB p.Gln497Arg terdeteksi pada AF 9.18% (98×).") },
+            ];
+
+        return (
         <article className="a4-sheet">
           <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
             <div>
@@ -341,15 +403,15 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <span style={{ color: "#666", width: 135 }}>{t("Susceptible / RR-TB", "Sensitif / RR-TB")}</span><span>:</span>
-                <span>7 {t("Susceptible", "Sensitif")} · 5 RR-TB</span>
+                <span>{susCount} {t("Susceptible", "Sensitif")} · {rrCount} RR-TB</span>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <span style={{ color: "#666", width: 135 }}>{t("QC Passed / Failed", "Lolos / Gagal QC")}</span><span>:</span>
-                <strong>{cohort.qcPassed} {t("passed", "lolos")} ({((cohort.qcPassed / cohort.totalSamples) * 100).toFixed(1)}%) / {cohort.qcFailed} {t("failed", "gagal")}</strong>
+                <strong>{cohort.qcPassed} {t("passed", "lolos")} ({qcPassPct}%) / {cohort.qcFailed} {t("failed", "gagal")}</strong>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <span style={{ color: "#666", width: 135 }}>MDR / Pre-XDR / XDR</span><span>:</span>
-                <span>9 MDR · 6 Pre-XDR · 2 XDR</span>
+                <span>{mdrCount} MDR · {preXdrCount} Pre-XDR · {xdrCount} XDR</span>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <span style={{ color: "#666", width: 135 }}>{t("pDST Concordance", "Kecocokan pDST")}</span><span>:</span>
@@ -365,69 +427,106 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
               </div>
             </div>
 
-            <div>
-              <h2 style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 700 }}>
-                {t(`1. Genotypic Prediction vs pDST Performance (n = ${cohort.qcPassed}, Wilson 95% CI)`, `1. Performa Prediksi Genotipe vs Kultur pDST (n = ${cohort.qcPassed}, Wilson 95% CI)`)}
-              </h2>
-              <table className="booktabs">
-                <thead>
-                  <tr>
-                    <th>{t("Antibiotic", "Antibiotik")}</th>
-                    <th>n (R/S)</th>
-                    <th>{t("Sensitivity (95% CI)", "Sensitivitas (95% CI)")}</th>
-                    <th>{t("Specificity (95% CI)", "Spesifisitas (95% CI)")}</th>
-                    <th style={{ textAlign: "right" }}>PPV</th>
-                    <th style={{ textAlign: "right" }}>NPV</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cohort.validation.map((v) => (
-                    <tr key={v.drug}>
-                      <td style={{ fontWeight: 600, color: "#111" }}>{v.drug}</td>
-                      <td className="mono">{v.n} ({v.tp + v.fn}/{v.tn + v.fp})</td>
-                      <td className="mono">{v.sensitivity.toFixed(1)}% ({v.sens_ci_lo.toFixed(1)}–{v.sens_ci_hi.toFixed(1)})</td>
-                      <td className="mono">{v.specificity.toFixed(1)}% ({v.spec_ci_lo.toFixed(1)}–{v.spec_ci_hi.toFixed(1)})</td>
-                      <td className="mono" style={{ textAlign: "right" }}>{v.ppv.toFixed(1)}%</td>
-                      <td className="mono" style={{ textAlign: "right" }}>{v.npv.toFixed(1)}%</td>
+            {cohort.validation.length > 0 ? (
+              <div>
+                <h2 style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 700 }}>
+                  {t(`1. Genotypic Prediction vs pDST Performance (n = ${cohort.qcPassed}, Wilson 95% CI)`, `1. Performa Prediksi Genotipe vs Kultur pDST (n = ${cohort.qcPassed}, Wilson 95% CI)`)}
+                </h2>
+                <table className="booktabs">
+                  <thead>
+                    <tr>
+                      <th>{t("Antibiotic", "Antibiotik")}</th>
+                      <th>n (R/S)</th>
+                      <th>{t("Sensitivity (95% CI)", "Sensitivitas (95% CI)")}</th>
+                      <th>{t("Specificity (95% CI)", "Spesifisitas (95% CI)")}</th>
+                      <th style={{ textAlign: "right" }}>PPV</th>
+                      <th style={{ textAlign: "right" }}>NPV</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {cohort.validation.map((v) => (
+                      <tr key={v.drug}>
+                        <td style={{ fontWeight: 600, color: "#111" }}>{v.drug}</td>
+                        <td className="mono">{v.n} ({v.tp + v.fn}/{v.tn + v.fp})</td>
+                        <td className="mono">{v.sensitivity.toFixed(1)}% ({v.sens_ci_lo.toFixed(1)}–{v.sens_ci_hi.toFixed(1)})</td>
+                        <td className="mono">{v.specificity.toFixed(1)}% ({v.spec_ci_lo.toFixed(1)}–{v.spec_ci_hi.toFixed(1)})</td>
+                        <td className="mono" style={{ textAlign: "right" }}>{v.ppv.toFixed(1)}%</td>
+                        <td className="mono" style={{ textAlign: "right" }}>{v.npv.toFixed(1)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div>
+                <h2 style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 700 }}>
+                  {t(`1. Cohort Drug Resistance Summary — 13 WHO v3 Drugs (n = ${cohort.qcPassed} Evaluated)`, `1. Ringkasan Resistensi Kohort — 13 Obat WHO v3 (n = ${cohort.qcPassed} Dievaluasi)`)}
+                </h2>
+                <table className="booktabs">
+                  <thead>
+                    <tr>
+                      <th>{t("Antibiotic", "Antibiotik")}</th>
+                      <th style={{ textAlign: "right" }}>{t("Resistant (R)", "Resisten (R)")}</th>
+                      <th style={{ textAlign: "right" }}>{t("Uncertain (U)", "Belum Pasti (U)")}</th>
+                      <th style={{ textAlign: "right" }}>{t("Susceptible (S)", "Sensitif (S)")}</th>
+                      <th style={{ textAlign: "right" }}>{t("% Resistant", "% Resisten")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {drugSummaryRows.map((d) => {
+                      const ev = d.r + d.u + d.s;
+                      const pctR = ev > 0 ? ((d.r / ev) * 100).toFixed(1) : "0.0";
+                      return (
+                        <tr key={d.code}>
+                          <td style={{ fontWeight: d.r > 0 ? 600 : 400, color: "#111" }}>{d.label} ({d.code})</td>
+                          <td className="mono" style={{ textAlign: "right", fontWeight: d.r > 0 ? 700 : 400, color: d.r > 0 ? "#991b1b" : "#111" }}>{d.r}</td>
+                          <td className="mono" style={{ textAlign: "right" }}>{d.u}</td>
+                          <td className="mono" style={{ textAlign: "right" }}>{d.s}</td>
+                          <td className="mono" style={{ textAlign: "right" }}>{pctR}%</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             <div>
               <h2 style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 700 }}>
                 {t("2. Isolates Requiring Review", "2. Isolat Memerlukan Tinjauan Lanjut")}
               </h2>
-              <table className="booktabs">
-                <thead>
-                  <tr>
-                    <th>{t("Sample ID", "ID Sampel")}</th>
-                    <th>Status</th>
-                    <th>{t("Findings & Hypothesis", "Keterangan & Hipotesis")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ["ERR2184327", t("QC Fail", "Gagal QC"), true, t("Genome ≥10× coverage 87.29% (GC-bias dropout); excluded from primary validation.", "Cakupan genom ≥10× hanya 87.29% (GC-bias); dikecualikan dari validasi.")],
-                    ["ERR4796869", "6/6 FP", true, t("Phenotypically pan-susceptible yet carrying AF=1.0 canonical mutations (suspected sample swap).", "Fenotipe sensitif penuh namun membawa mutasi kanonik AF=1.0 (dugaan sampel tertukar).")],
-                    ["ERR4809063", "6/6 FN", true, t("Phenotypically high-MIC XDR yet wild-type at 94× depth (suspected sample swap).", "Fenotipe XDR MIC tinggi namun genotipe wild-type pada 94× (dugaan sampel tertukar).")],
-                    ["ERR4813953", "Hetero EMB", false, t("Mixed infection (4.1.2.1;4.3.3); embB p.Gln497Arg detected at 9.18% AF (98×).", "Infeksi campuran (4.1.2.1;4.3.3); embB p.Gln497Arg terdeteksi pada AF 9.18% (98×).")],
-                  ].map(([id, st, isRed, note]) => (
-                    <tr key={id as string}>
-                      <td className="mono" style={{ fontWeight: 600, color: "#111" }}>{id as string}</td>
-                      <td style={{ fontWeight: 600, color: isRed ? "#991b1b" : "#111" }}>{st as string}</td>
-                      <td>{note as string}</td>
+              {reviewRows.length > 0 ? (
+                <table className="booktabs">
+                  <thead>
+                    <tr>
+                      <th>{t("Sample ID", "ID Sampel")}</th>
+                      <th>Status</th>
+                      <th>{t("Findings & Notes", "Temuan & Keterangan")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p style={{ margin: "10px 0 0", fontSize: 11, color: "#666", lineHeight: 1.6 }}>
-                {t(
-                  "Limitation: This cohort is stratified and resistance-enriched (n = 29); PPV and NPV do not reflect real-world clinical prevalence.",
-                  "Catatan keterbatasan: Kohort ini diperkaya isolat resisten (n = 29), sehingga nilai PPV/NPV tidak mencerminkan prevalensi klinis populasi umum."
-                )}
-              </p>
+                  </thead>
+                  <tbody>
+                    {reviewRows.map((row) => (
+                      <tr key={row.id}>
+                        <td className="mono" style={{ fontWeight: 600, color: "#111" }}>{row.id}</td>
+                        <td style={{ fontWeight: 600, color: row.isRed ? "#991b1b" : "#111" }}>{row.st}</td>
+                        <td>{row.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p style={{ margin: 0, fontSize: 11.5, color: "#444" }}>
+                  {t("All evaluated isolates passed QC with no heteroresistance or contamination flags.", "Seluruh isolat lolos QC tanpa tanda heteroresistensi atau kontaminasi.")}
+                </p>
+              )}
+              {!cohort.isRealRun && (
+                <p style={{ margin: "10px 0 0", fontSize: 11, color: "#666", lineHeight: 1.6 }}>
+                  {t(
+                    "Limitation: This cohort is stratified and resistance-enriched (n = 29); PPV and NPV do not reflect real-world clinical prevalence.",
+                    "Catatan keterbatasan: Kohort ini diperkaya isolat resisten (n = 29), sehingga nilai PPV/NPV tidak mencerminkan prevalensi klinis populasi umum."
+                  )}
+                </p>
+              )}
             </div>
           </div>
 
@@ -436,7 +535,8 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
             <span>{t("Page 1 of 1", "Halaman 1 dari 1")}</span>
           </footer>
         </article>
-      )}
+        );
+      })()}
     </div>
   );
 };

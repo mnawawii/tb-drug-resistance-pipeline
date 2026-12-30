@@ -17,6 +17,7 @@ export const App: React.FC = () => {
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [activeRun, setActiveRun] = useState<LiveRun | null>(null);
   const [setupLogs, setSetupLogs] = useState<string[]>([]);
+  const [setupBusyTarget, setSetupBusyTarget] = useState<string | null>(null);
   const [selectedSampleId, setSelectedSampleId] = useState("ERR4813953");
 
   const loadBatch = useCallback((batchId?: string) => {
@@ -52,6 +53,7 @@ export const App: React.FC = () => {
           setSetupLogs((prev) => [...prev.slice(-120), msg.line.trimEnd()]);
         } else if (msg.type === "setup_done") {
           setSetupLogs((prev) => [...prev, `--- ${msg.message} ---`]);
+          setSetupBusyTarget((curr) => (curr === msg.target ? null : curr));
           refreshEnv();
         } else if (msg.type === "run_update" && msg.run) {
           setActiveRun(msg.run);
@@ -92,6 +94,8 @@ export const App: React.FC = () => {
         tab={page === "guide_install" ? "install" : "workflow"}
         env={env}
         setupLogs={setupLogs}
+        setupBusyTarget={setupBusyTarget}
+        onSetSetupBusy={setSetupBusyTarget}
         onClearSetupLogs={() => setSetupLogs([])}
         onRefreshEnv={refreshEnv}
         onNavigate={setPage}
