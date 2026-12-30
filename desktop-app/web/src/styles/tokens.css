@@ -241,6 +241,7 @@ button, input {
 }
 .drug-cell.R { background: var(--err-bg); color: var(--err); }
 .drug-cell.S { background: var(--ok-bg); color: var(--ok); font-weight: 600; }
+.drug-cell.U { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .drug-cell.HET { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); font-size: 11px; }
 .drug-cell.NONE { color: var(--subtle); font-weight: 400; }
 

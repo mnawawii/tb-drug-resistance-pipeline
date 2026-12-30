@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import type { CohortData, EnvStatus, PageId, SampleRecord } from "../types";
+import type { CohortData, DrugCode, EnvStatus, PageId, SampleRecord } from "../types";
 import { useI18n } from "../i18n";
 import { WorkbenchShell } from "../components/WorkbenchShell";
 import { Icon } from "../components/Icons";
@@ -12,7 +12,7 @@ interface Props {
   onNavigate: (p: PageId) => void;
 }
 
-const DRUG_KEYS: ("RIF" | "INH" | "EMB" | "LEV" | "MXF" | "AMI")[] = ["RIF", "INH", "EMB", "LEV", "MXF", "AMI"];
+const DRUG_KEYS: DrugCode[] = ["RIF", "INH", "EMB", "PZA", "LEV", "MXF", "BDQ", "LZD", "CFZ", "DLM", "AMI", "STM", "ETH"];
 
 export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, onSelectSample, onNavigate }) => {
   const { t } = useI18n();
@@ -86,9 +86,9 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
         <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <div>
-              <strong style={{ fontSize: 14 }}>{t("6-Drug Resistance Matrix (WHO v3)", "Matriks Resistensi 6 Obat (WHO v3)")}</strong>
+              <strong style={{ fontSize: 14 }}>{t("13-Drug Resistance Matrix (WHO v3)", "Matriks Resistensi 13 Obat (WHO v3)")}</strong>
               <span style={{ fontSize: 12, color: "var(--muted)", marginLeft: 12 }}>
-                {t("R: Resistant · S: Susceptible · S*: Heteroresistance", "R: Resisten · S: Sensitif · S*: Heteroresistensi")}
+                {t("R: Resistant · S: Susceptible · U: Uncertain (WHO Grp 3) · S*: Heteroresistance", "R: Resisten · S: Sensitif · U: Belum Pasti (WHO Grp 3) · S*: Heteroresistensi")}
               </span>
             </div>
             <input
@@ -99,6 +99,7 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
             />
           </div>
 
+          <div style={{ overflowX: "auto" }}>
           <table className="flat-table">
             <thead>
               <tr>
@@ -106,7 +107,7 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
                 <th>{t("Class", "Kelas")}</th>
                 <th>QC</th>
                 {DRUG_KEYS.map((d) => (
-                  <th key={d} style={{ textAlign: "center" }}>{d}</th>
+                  <th key={d} style={{ textAlign: "center", padding: "10px 4px" }}>{d}</th>
                 ))}
               </tr>
             </thead>
@@ -115,15 +116,15 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
                 const isSel = active?.sample_id === s.sample_id;
                 return (
                   <tr key={s.sample_id} className={`clickable ${isSel ? "selected" : ""}`} onClick={() => onSelectSample(s.sample_id)}>
-                    <td className="mono" style={{ fontWeight: isSel ? 700 : 600, color: isSel ? "var(--accent)" : "var(--ink)" }}>{s.sample_id}</td>
-                    <td style={{ color: s.qc_status === "FAIL" ? "var(--err)" : "var(--body)" }}>{s.drtype}</td>
+                    <td className="mono" style={{ fontWeight: isSel ? 700 : 600, color: isSel ? "var(--accent)" : "var(--ink)", whiteSpace: "nowrap" }}>{s.sample_id}</td>
+                    <td style={{ color: s.qc_status === "FAIL" ? "var(--err)" : "var(--body)", whiteSpace: "nowrap" }}>{s.drtype}</td>
                     <td className="mono" style={{ fontSize: 11, fontWeight: 700, color: s.qc_status === "PASS" ? "var(--ok)" : s.qc_status === "WARN" ? "var(--warn)" : "var(--err)" }}>{s.qc_status}</td>
                     {DRUG_KEYS.map((d) => {
-                      const val = s.drugs[d];
-                      const cls = val === "R" ? "R" : val === "S" ? "S" : val === "S*" ? "HET" : "NONE";
+                      const val = s.drugs[d] ?? "-";
+                      const cls = val === "R" ? "R" : val === "S" ? "S" : val === "U" ? "U" : val === "S*" ? "HET" : "NONE";
                       return (
-                        <td key={d} style={{ textAlign: "center" }}>
-                          <span className={`drug-cell ${cls}`}>{val === "-" ? "—" : val}</span>
+                        <td key={d} style={{ textAlign: "center", padding: "11px 3px" }}>
+                          <span className={`drug-cell ${cls}`} style={{ width: 25, height: 22, fontSize: 11 }}>{val === "-" ? "—" : val}</span>
                         </td>
                       );
                     })}
@@ -132,6 +133,7 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
               })}
             </tbody>
           </table>
+          </div>
         </div>
 
         {active && (
@@ -213,11 +215,11 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
                     {t("No WHO Group 1/2 resistance variants detected.", "Tidak ditemukan varian resistensi Grup 1/2 WHO v3.")}
                   </span>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column" }}>
-                    {active.variants.map((v) => (
-                      <div key={`${v.gene}-${v.change}`} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid var(--line-soft)" }}>
-                        <span className="mono" style={{ fontSize: 13, fontWeight: 600 }}>{v.gene} {v.change}</span>
-                        <span className="mono" style={{ fontSize: 12, fontWeight: 600, color: "var(--err)" }}>{v.drug} · AF {v.af}</span>
+                  <div style={{ display: "flex", flexDirection: "column", maxHeight: 240, overflowY: "auto" }}>
+                    {active.variants.map((v, idx) => (
+                      <div key={`${v.drug}-${v.gene}-${v.change}-${idx}`} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid var(--line-soft)", gap: 8 }}>
+                        <span className="mono" style={{ fontSize: 12.5, fontWeight: 600 }}>{v.gene} {v.change}</span>
+                        <span className="mono" style={{ fontSize: 11.5, fontWeight: 600, color: "var(--err)", whiteSpace: "nowrap" }}>{v.drug} · AF {v.af}</span>
                       </div>
                     ))}
                   </div>

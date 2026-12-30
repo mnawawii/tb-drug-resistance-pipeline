@@ -1,5 +1,5 @@
 import React from "react";
-import type { CohortData, PageId, SampleRecord } from "../types";
+import type { CohortData, DrugCode, PageId, SampleRecord } from "../types";
 import { useI18n, LangSwitch } from "../i18n";
 import { Icon } from "../components/Icons";
 
@@ -138,24 +138,48 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
                   </tr>
                 </thead>
                 <tbody>
-                  {[
-                    [t("Rifampicin", "Rifampisin"), sample.drugs.RIF, sample.drugs.RIF === "R" ? "rpoB p.Ser450Leu" : "—", sample.drugs.RIF === "R" ? "94.2%" : "—"],
-                    ["Isoniazid", sample.drugs.INH, sample.drugs.INH === "R" ? "katG p.Ser315Thr" : "—", sample.drugs.INH === "R" ? "96.0%" : "—"],
-                    [t("Ethambutol", "Etambutol"), sample.drugs.EMB, sample.drugs.EMB === "S*" ? "embB p.Gln497Arg *" : sample.drugs.EMB === "R" ? "embB p.Met306Val" : "—", sample.drugs.EMB === "S*" ? "9.18%" : sample.drugs.EMB === "R" ? "98.0%" : "—"],
-                    [t("Levofloxacin", "Levofloksasin"), sample.drugs.LEV, sample.drugs.LEV === "R" ? "gyrA p.Asp94Gly" : "—", sample.drugs.LEV === "R" ? "100%" : "—"],
-                    [t("Moxifloxacin", "Moksifloksasin"), sample.drugs.MXF, sample.drugs.MXF === "R" ? "gyrA p.Asp94Gly" : "—", sample.drugs.MXF === "R" ? "100%" : "—"],
-                    [t("Amikacin", "Amikasin"), sample.drugs.AMI, sample.drugs.AMI === "R" ? "rrs n.1401A>G" : "—", sample.drugs.AMI === "R" ? "98.5%" : "—"],
-                  ].map(([drug, code, mut, af]) => {
-                    const isR = code === "R";
+                  {(
+                    [
+                      ["RIF", t("Rifampicin", "Rifampisin")],
+                      ["INH", "Isoniazid"],
+                      ["EMB", t("Ethambutol", "Etambutol")],
+                      ["PZA", t("Pyrazinamide", "Pirazinamid")],
+                      ["LEV", t("Levofloxacin", "Levofloksasin")],
+                      ["MXF", t("Moxifloxacin", "Moksifloksasin")],
+                      ["BDQ", t("Bedaquiline", "Bedakuilin")],
+                      ["LZD", "Linezolid"],
+                      ["CFZ", t("Clofazimine", "Klofazimin")],
+                      ["DLM", "Delamanid"],
+                      ["AMI", t("Amikacin", "Amikasin")],
+                      ["STM", t("Streptomycin", "Streptomisin")],
+                      ["ETH", t("Ethionamide", "Etionamid")],
+                    ] as [DrugCode, string][]
+                  ).map(([codeKey, drugLabel]) => {
+                    const call = sample.drugs[codeKey] ?? "-";
+                    const matching = sample.variants.filter((v) => v.drug === codeKey || v.drug.includes(codeKey));
+                    const mutStr = matching.length > 0
+                      ? matching.slice(0, 2).map((v) => `${v.gene} ${v.change}`).join("; ") + (matching.length > 2 ? ` (+${matching.length - 2})` : "")
+                      : "—";
+                    const afStr = matching.length > 0 ? matching[0].af : "—";
+                    const dpStr = matching.length > 0 ? matching[0].depth : `${Math.round(sample.depth)}×`;
+                    const isR = call === "R";
                     return (
-                      <tr key={drug}>
-                        <td style={{ fontWeight: isR ? 600 : 400, color: "#111" }}>{drug}</td>
+                      <tr key={codeKey}>
+                        <td style={{ fontWeight: isR ? 600 : 400, color: "#111" }}>{drugLabel} ({codeKey})</td>
                         <td style={{ fontWeight: isR ? 700 : 400, color: isR ? "#991b1b" : "#111" }}>
-                          {code === "R" ? t("RESISTANT", "RESISTEN") : code === "S*" ? t("Susceptible *", "Sensitif *") : code === "S" ? t("Susceptible", "Sensitif") : "—"}
+                          {call === "R"
+                            ? t("RESISTANT", "RESISTEN")
+                            : call === "U"
+                              ? t("Uncertain (U)", "Belum Pasti (U)")
+                              : call === "S*"
+                                ? t("Susceptible *", "Sensitif *")
+                                : call === "S"
+                                  ? t("Susceptible", "Sensitif")
+                                  : "—"}
                         </td>
-                        <td className="mono" style={{ color: mut === "—" ? "#888" : "#111" }}>{mut}</td>
-                        <td className="mono" style={{ textAlign: "right" }}>{af}</td>
-                        <td className="mono" style={{ textAlign: "right" }}>{Math.round(sample.depth)}×</td>
+                        <td className="mono" style={{ color: mutStr === "—" ? "#888" : "#111", fontSize: 10.5 }}>{mutStr}</td>
+                        <td className="mono" style={{ textAlign: "right" }}>{afStr}</td>
+                        <td className="mono" style={{ textAlign: "right" }}>{dpStr}</td>
                       </tr>
                     );
                   })}

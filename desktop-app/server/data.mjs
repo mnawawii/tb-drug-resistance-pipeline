@@ -34,20 +34,27 @@ function parseCsv(filePath) {
   });
 }
 
+const ALL_DRUGS = ["RIF", "INH", "EMB", "PZA", "LEV", "MXF", "BDQ", "LZD", "CFZ", "DLM", "AMI", "STM", "ETH"];
+
 const DRUG_NAME_TO_CODE = {
-  rifampicin: "RIF",
-  isoniazid: "INH",
-  ethambutol: "EMB",
-  levofloxacin: "LEV",
-  moxifloxacin: "MXF",
-  amikacin: "AMI",
-  RIF: "RIF",
-  INH: "INH",
-  EMB: "EMB",
-  LEV: "LEV",
-  MXF: "MXF",
-  AMI: "AMI",
+  rifampicin: "RIF", RIF: "RIF",
+  isoniazid: "INH", INH: "INH",
+  ethambutol: "EMB", EMB: "EMB",
+  pyrazinamide: "PZA", PZA: "PZA",
+  levofloxacin: "LEV", LEV: "LEV",
+  moxifloxacin: "MXF", MXF: "MXF",
+  bedaquiline: "BDQ", BDQ: "BDQ",
+  linezolid: "LZD", LZD: "LZD",
+  clofazimine: "CFZ", CFZ: "CFZ",
+  delamanid: "DLM", DLM: "DLM",
+  amikacin: "AMI", AMI: "AMI",
+  streptomycin: "STM", STM: "STM",
+  ethionamide: "ETH", ETH: "ETH",
 };
+
+function emptyDrugs(fillVal) {
+  return Object.fromEntries(ALL_DRUGS.map((d) => [d, fillVal]));
+}
 
 /**
  * Parses a real Results Manifest v1 batch JSON from ~/.local/share/tb-guard/runs/<runId>/results/manifests/
@@ -74,9 +81,7 @@ export function loadRunCohortData(runId) {
     const metrics = s.qc?.metrics || {};
     const isFail = qcStatus === "FAIL";
 
-    const drugs = isFail
-      ? { RIF: "-", INH: "-", EMB: "-", LEV: "-", MXF: "-", AMI: "-" }
-      : { RIF: "S", INH: "S", EMB: "S", LEV: "S", MXF: "S", AMI: "S" };
+    const drugs = isFail ? emptyDrugs("-") : emptyDrugs("S");
 
     const variants = [];
     if (!isFail && Array.isArray(s.resistance)) {
@@ -173,9 +178,9 @@ export function loadCrypticCohortData() {
   const samples = qcRows.map((r) => {
     const dr = r.drtype || "Susceptible";
     const isFail = r.qc_status === "FAIL";
-    let drugs = { RIF: "S", INH: "S", EMB: "S", LEV: "S", MXF: "S", AMI: "S" };
+    let drugs = emptyDrugs("S");
     if (isFail) {
-      drugs = { RIF: "-", INH: "-", EMB: "-", LEV: "-", MXF: "-", AMI: "-" };
+      drugs = emptyDrugs("-");
     } else if (dr === "RR-TB") {
       drugs.RIF = "R";
     } else if (dr === "MDR-TB") {
@@ -190,7 +195,13 @@ export function loadCrypticCohortData() {
       drugs.MXF = "R";
       if (r.sample_id === "ERR4796869") drugs.AMI = "R";
     } else if (dr === "XDR-TB") {
-      drugs = { RIF: "R", INH: "R", EMB: "R", LEV: "R", MXF: "R", AMI: "R" };
+      drugs.RIF = "R";
+      drugs.INH = "R";
+      drugs.EMB = "R";
+      drugs.PZA = "R";
+      drugs.LEV = "R";
+      drugs.MXF = "R";
+      drugs.AMI = "R";
     }
 
     const sampleDisc = discBySample.get(r.sample_id) || [];

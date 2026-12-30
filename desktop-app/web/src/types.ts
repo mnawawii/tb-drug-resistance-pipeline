@@ -21,6 +21,21 @@ export interface EnvStatus {
   kraken2: { ok: boolean; path: string; sizeHint: string };
 }
 
+export type DrugCode =
+  | "RIF"
+  | "INH"
+  | "EMB"
+  | "PZA"
+  | "LEV"
+  | "MXF"
+  | "BDQ"
+  | "LZD"
+  | "CFZ"
+  | "DLM"
+  | "AMI"
+  | "STM"
+  | "ETH";
+
 export interface SampleRecord {
   sample_id: string;
   qc_status: string;
@@ -30,7 +45,7 @@ export interface SampleRecord {
   cov_10x: number;
   sub_lineage: string;
   drtype: string;
-  drugs: Record<"RIF" | "INH" | "EMB" | "LEV" | "MXF" | "AMI", string>;
+  drugs: Record<DrugCode, string>;
   variants: { gene: string; change: string; drug: string; af: string; depth: string }[];
   hetNote: { drug: string; variant: string; af: string; depth: string; detail: string } | null;
   discordances: Record<string, string>[];
