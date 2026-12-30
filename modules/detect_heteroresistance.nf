@@ -37,7 +37,8 @@ process DETECT_HETERORESISTANCE {
         --min-mapping-quality ${params.het_min_mapq} \\
         --min-base-quality ${params.het_min_baseq} \\
         ${bam} \\
-        | bcftools norm -m -any -f "\${DB_DIR}/genome.fasta" -Oz -o ${sample_id}.lowfreq.vcf.gz
+        | bcftools norm -m -any -f "\${DB_DIR}/genome.fasta" -Ou \\
+        | bcftools sort -Oz -o ${sample_id}.lowfreq.vcf.gz
 
     tabix -p vcf ${sample_id}.lowfreq.vcf.gz
 
