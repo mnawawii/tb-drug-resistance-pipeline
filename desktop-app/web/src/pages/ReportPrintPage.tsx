@@ -258,8 +258,8 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
                         )
                       : sample.kraken2.status === "WARN"
                         ? t(
-                            "* Elevated non-MTBC contamination (2.0%–5.0%) flagged as WARN; review minority variant calls carefully.",
-                            "* Kontaminasi non-MTBC meningkat (2.0%–5.0%) ditandai WARN; tinjau panggilan varian minor dengan cermat."
+                            "* Elevated non-MTBC reads (e.g., direct-sputum flora or host DNA) flagged as informative WARN; targeted resistance profiling was retained.",
+                            "* Read non-MTBC meningkat (mis. flora sputum langsung atau DNA host) ditandai sebagai WARN informatif; profil resistensi target tetap dijalankan."
                           )
                         : t(
                             "* No elevated non-MTBC contamination detected (<2.0% WARN / <5.0% FAIL thresholds).",

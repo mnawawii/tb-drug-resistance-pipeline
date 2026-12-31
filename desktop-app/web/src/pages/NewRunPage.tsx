@@ -220,15 +220,15 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
                       cursor: "pointer",
                     }}
                   >
-                    {a === "wgs" ? "WGS (Whole-Genome)" : "tNGS (Deeplex / Amplicon)"}
+                    {a === "wgs" ? "WGS (Whole-Genome)" : "tNGS (Targeted / Amplicon)"}
                   </button>
                 ))}
               </div>
               {assay === "tngs" && (
                 <span style={{ fontSize: 11.5, color: "var(--accent)", lineHeight: 1.45 }}>
                   {t(
-                    "tNGS mode uses target-gene depth (min 5×), disables 95% whole-genome breadth gate, and skips WGS phylogeny.",
-                    "Mode tNGS memakai kedalaman gen target (min 5×), menonaktifkan batas cakupan 95% seluruh genom, dan melewati filogenetik WGS."
+                    "Compatible with any targeted TB NGS panel (Deeplex Myc-TB, custom amplicon, hybrid capture, or direct sputum). Disables whole-genome breadth gating, skips WGS phylogeny, and sets Kraken2 to informative WARN mode (5%–95%) so sputum flora does not block resistance calling.",
+                    "Mendukung berbagai panel tNGS TB (Deeplex Myc-TB, amplikon kustom, hybrid capture, maupun sputum langsung). Menonaktifkan batas cakupan seluruh genom, melewati filogenetik WGS, dan mengatur Kraken2 ke mode informatif WARN (5%–95%) agar flora sputum tidak memblokir hasil resistensi."
                   )}
                 </span>
               )}

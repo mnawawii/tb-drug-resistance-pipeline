@@ -59,7 +59,7 @@ function emptyDrugs(fillVal) {
 const MTBC_SPECIES_RE = /^Mycobacterium (tuberculosis|bovis|africanum|microti|canettii?|caprae|pinnipedii|mungi|orygis)/i;
 const MTBC_TAXIDS = new Set(["77643", "1773", "1765", "33894", "1806", "78331", "115862", "194542", "1866885"]);
 
-function parseKraken2ReportFile(reportPath, metrics = {}) {
+function parseKraken2ReportFile(reportPath, metrics = {}, isTngs = false) {
   const hasFile = reportPath && fs.existsSync(reportPath);
   const methodIsKraken = metrics.contamination_method === "kraken2";
   if (!hasFile && !methodIsKraken) return null;
@@ -142,7 +142,9 @@ function parseKraken2ReportFile(reportPath, metrics = {}) {
     mtbcPct != null ? mtbcPct : Math.max(0, Number((100 - nonMtbcPct - unclassifiedPct).toFixed(2)));
 
   const ntmDetected = nonMtbcSpecies.some((r) => r.category === "Non-MTBC (NTM)" && r.pct >= 0.5);
-  const status = nonMtbcPct > 5 ? "FAIL" : nonMtbcPct >= 2 ? "WARN" : "PASS";
+  const status = isTngs
+    ? (nonMtbcPct > 95 ? "FAIL" : nonMtbcPct >= 5 ? "WARN" : "PASS")
+    : (nonMtbcPct > 5 ? "FAIL" : nonMtbcPct >= 2 ? "WARN" : "PASS");
 
   return {
     mtbcPct: Number(finalMtbcPct.toFixed(2)),
@@ -229,7 +231,8 @@ export function loadRunCohortData(runId) {
         : s.lineage?.sub_lineage || s.lineage?.main_lineage || "—";
 
     const krakenReportPath = path.join(runDir, "results", "qc", "kraken2", `${s.sample_id}.kraken2.report.txt`);
-    const kraken2 = parseKraken2ReportFile(krakenReportPath, metrics);
+    const isTngs = s.assay === "tngs_amplicon";
+    const kraken2 = parseKraken2ReportFile(krakenReportPath, metrics, isTngs);
 
     return {
       sample_id: s.sample_id,

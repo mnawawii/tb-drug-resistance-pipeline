@@ -176,9 +176,17 @@ export function startPipelineRun(opts, broadcast) {
       args.push("--run_phylogeny", "false");
     }
     if (opts.assay === "tngs" || opts.strictQc === false) {
-      // Deeplex / tNGS amplifies ~10% of who_v3/genes.bed (~16 kb / 133 kb), so target_median_depth is 0.0
-      // even when target_mean_depth is >600x; set min_mean_depth=0 and gate on mapped reads instead.
-      args.push("--qc_depth_metric", "target", "--min_mean_depth", "0", "--min_genome_cov_10x", "0", "--min_pct_mapped", "50");
+      // Vendor-agnostic tNGS (Deeplex Myc-TB, custom amplicon, hybrid-capture, direct sputum):
+      // targeted panels cover a subset of who_v3/genes.bed and direct sputum often contains host/oral flora.
+      // Gate on target loci without blocking on whole-genome breadth or sputum flora contamination.
+      args.push(
+        "--qc_depth_metric", "target",
+        "--min_mean_depth", "0",
+        "--min_genome_cov_10x", "0",
+        "--min_pct_mapped", "10",
+        "--max_contamination_pct", "95",
+        "--warn_contamination_pct", "5"
+      );
     }
     if (opts.useKraken2 === true) {
       const dbPath = (opts.kraken2DbPath || "").trim() || KRAKEN2_DB_DIR;
