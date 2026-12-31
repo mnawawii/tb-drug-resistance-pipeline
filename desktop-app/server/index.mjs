@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkEnvironment, installNextflowAndPipeline, pullBioContainers, installKraken2Db, RUNS_DIR } from "./env.mjs";
 import { loadRunCohortData } from "./data.mjs";
-import { scanFastqFolder, listRuns, getRunDetail, startPipelineRun, stopPipelineRun, deleteRun, openRunFolder, serializeRun } from "./pipeline.mjs";
+import { scanFastqFolder, listRuns, getRunDetail, startPipelineRun, stopPipelineRun, deleteRun, cleanRunWorkCache, openRunFolder, serializeRun } from "./pipeline.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = path.join(__dirname, "..", "web", "dist");
@@ -218,6 +218,16 @@ export function createTbGuardServer(webDistDir = WEB_DIST) {
       const runId = decodeURIComponent(pathname.split("/")[3] || "");
       const out = openRunFolder(runId);
       return sendJson(res, out.ok ? 200 : 404, out);
+    }
+
+    if (pathname.startsWith("/api/runs/") && pathname.endsWith("/clean-cache") && req.method === "POST") {
+      try {
+        const runId = decodeURIComponent(pathname.split("/")[3] || "");
+        const out = cleanRunWorkCache(runId);
+        return sendJson(res, out.ok ? 200 : 400, out);
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: err?.message || "Clean cache failed" });
+      }
     }
 
     if (pathname.startsWith("/api/runs/") && req.method === "DELETE") {

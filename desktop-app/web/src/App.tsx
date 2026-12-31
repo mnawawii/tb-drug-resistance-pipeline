@@ -149,6 +149,7 @@ export const App: React.FC = () => {
         onNavigate={setPage}
         onOpenRun={handleOpenRun}
         onDeleteRun={handleDeleteRun}
+        onRefreshRuns={() => refreshRuns(false)}
         onRunSmokeTest={handleRunSmokeTest}
       />
     );

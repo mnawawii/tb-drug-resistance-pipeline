@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useI18n } from "../i18n";
 import { WorkbenchShell } from "../components/WorkbenchShell";
 import { Icon, StatusDot } from "../components/Icons";
+import { useToast } from "../components/Toast";
 
 interface Props {
   env: EnvStatus | null;
@@ -11,13 +12,15 @@ interface Props {
   onNavigate: (p: PageId) => void;
   onOpenRun: (runId: string, isRunning: boolean) => void;
   onDeleteRun: (runId: string) => Promise<void>;
+  onRefreshRuns: () => void;
   onRunSmokeTest: () => void;
 }
 
 const HOLD_MS = 1500;
 
-export const HomePage: React.FC<Props> = ({ env, runs, onNavigate, onOpenRun, onDeleteRun, onRunSmokeTest }) => {
+export const HomePage: React.FC<Props> = ({ env, runs, onNavigate, onOpenRun, onDeleteRun, onRefreshRuns, onRunSmokeTest }) => {
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [query, setQuery] = useState("");
   const [pendingDelete, setPendingDelete] = useState<RunSummary | null>(null);
   const [holdPct, setHoldPct] = useState(0);
@@ -56,7 +59,12 @@ export const HomePage: React.FC<Props> = ({ env, runs, onNavigate, onOpenRun, on
         rafRef.current = null;
         setDeleting(true);
         onDeleteRun(target.id)
-          .catch(() => {})
+          .then(() => {
+            showToast(t(`Deleted batch "${target.batchId}".`, `Batch "${target.batchId}" berhasil dihapus.`), "ok");
+          })
+          .catch(() => {
+            showToast(t("Failed to delete batch.", "Gagal menghapus batch."), "err");
+          })
           .finally(() => {
             setDeleting(false);
             setPendingDelete(null);
@@ -74,6 +82,24 @@ export const HomePage: React.FC<Props> = ({ env, runs, onNavigate, onOpenRun, on
     a.href = `/api/manifest?runId=${encodeURIComponent(runId)}`;
     a.download = `batch_${runId}.manifest.v1.json`;
     a.click();
+    showToast(t(`Downloading batch_${runId}.manifest.v1.json`, `Mengunduh batch_${runId}.manifest.v1.json`), "info");
+  };
+
+  const handleCleanCache = async (r: RunSummary) => {
+    try {
+      const res = await api.cleanRunCache(r.id);
+      if (res.ok) {
+        showToast(
+          t(`Cleared Nextflow work/ cache for "${r.batchId}" (results preserved).`, `Cache work/ untuk "${r.batchId}" dibersihkan (hasil & laporan tetap aman).`),
+          "ok"
+        );
+        onRefreshRuns();
+      } else {
+        showToast(t("Could not clean work/ cache.", "Gagal membersihkan cache work/."), "err");
+      }
+    } catch {
+      showToast(t("Could not clean work/ cache.", "Gagal membersihkan cache work/."), "err");
+    }
   };
 
   return (
@@ -299,6 +325,16 @@ export const HomePage: React.FC<Props> = ({ env, runs, onNavigate, onOpenRun, on
                             onClick={() => handleDownloadManifest(r.id)}
                           >
                             JSON
+                          </button>
+                        )}
+                        {r.hasWorkCache && r.status !== "running" && (
+                          <button
+                            className="btn btn-outline btn-sm"
+                            style={{ padding: "4px 9px", fontSize: 11.5 }}
+                            title={t("Remove Nextflow work/ cache to free disk space while keeping results", "Hapus cache work/ Nextflow untuk menghemat disk tanpa menghapus hasil")}
+                            onClick={() => handleCleanCache(r)}
+                          >
+                            {t("Clean Cache", "Hapus Cache")}
                           </button>
                         )}
                         <button

@@ -3,6 +3,7 @@ import type { CohortData, DrugCode, EnvStatus, PageId, SampleRecord } from "../t
 import { useI18n } from "../i18n";
 import { WorkbenchShell } from "../components/WorkbenchShell";
 import { Icon } from "../components/Icons";
+import { useToast } from "../components/Toast";
 
 interface Props {
   env: EnvStatus | null;
@@ -16,8 +17,62 @@ const DRUG_KEYS: DrugCode[] = ["RIF", "INH", "EMB", "PZA", "LEV", "MXF", "BDQ", 
 
 export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, onSelectSample, onNavigate }) => {
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [filter, setFilter] = useState("");
   const samples = cohort?.samples || [];
+
+  const handleExportCsv = () => {
+    if (!cohort) return;
+    const csvCell = (val: unknown) => {
+      const s = String(val ?? "");
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const headers = [
+      "sample_id",
+      "batch_id",
+      "qc_status",
+      "qc_flags",
+      "dr_type",
+      "lineage",
+      "depth_x",
+      "pct_mapped",
+      "cov_10x_pct",
+      "kraken2_status",
+      "kraken2_mtbc_pct",
+      "kraken2_non_mtbc_pct",
+      "kraken2_top_species",
+      ...DRUG_KEYS,
+      "detected_mutations",
+      "heteroresistance",
+    ];
+    const rows = samples.map((s) => [
+      s.sample_id,
+      cohort.batchId,
+      s.qc_status,
+      s.qc_flags,
+      s.drtype,
+      s.sub_lineage,
+      s.depth.toFixed(1),
+      s.pct_mapped.toFixed(2),
+      s.cov_10x.toFixed(2),
+      s.kraken2 ? s.kraken2.status : "",
+      s.kraken2 ? s.kraken2.mtbcPct.toFixed(2) : "",
+      s.kraken2 ? s.kraken2.nonMtbcPct.toFixed(2) : "",
+      s.kraken2?.topSpecies?.[0] ? `${s.kraken2.topSpecies[0].name} (${s.kraken2.topSpecies[0].pct.toFixed(1)}%)` : "",
+      ...DRUG_KEYS.map((d) => s.drugs[d] ?? ""),
+      s.variants.map((v) => `${v.drug}:${v.gene} ${v.change} (${v.af})`).join("; "),
+      s.hetNote ? `${s.hetNote.drug}: ${s.hetNote.variant} (${s.hetNote.af})` : "",
+    ]);
+    const csv = "\uFEFF" + [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\n") + "\n";
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${cohort.batchId}.results.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(t(`Exported ${cohort.batchId}.results.csv`, `Berhasil ekspor ${cohort.batchId}.results.csv`), "ok");
+  };
   const filtered = samples.filter(
     (s) => s.sample_id.toLowerCase().includes(filter.toLowerCase()) || s.drtype.toLowerCase().includes(filter.toLowerCase())
   );
@@ -48,6 +103,10 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
       topRight={
         cohort ? (
           <>
+            <button className="btn btn-outline" onClick={handleExportCsv}>
+              <Icon name="download" size={14} />
+              <span>Export CSV</span>
+            </button>
             <button
               className="btn btn-outline"
               onClick={() => {
@@ -55,6 +114,7 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
                 a.href = `/api/manifest?runId=${encodeURIComponent(cohort.batchId)}`;
                 a.download = `batch_${cohort.batchId}.manifest.v1.json`;
                 a.click();
+                showToast(t(`Downloading batch_${cohort.batchId}.manifest.v1.json`, `Mengunduh batch_${cohort.batchId}.manifest.v1.json`), "info");
               }}
             >
               <Icon name="download" size={14} />

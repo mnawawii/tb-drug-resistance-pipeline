@@ -104,6 +104,7 @@ export function listRuns() {
       const stat = fs.statSync(runDir);
       const meta = readRunMeta(runDir);
       const manifestsDir = path.join(runDir, "results", "manifests");
+      const hasWorkCache = fs.existsSync(path.join(runDir, "work"));
       const batchFile = fs.existsSync(manifestsDir)
         ? fs.readdirSync(manifestsDir).find((f) => f.startsWith("batch_") && f.endsWith(".manifest.v1.json"))
         : null;
@@ -131,6 +132,7 @@ export function listRuns() {
           duration: meta?.duration || "Saved",
           startedAt: meta?.startedAt || stat.mtimeMs,
           hasManifest: true,
+          hasWorkCache,
           source: "disk",
         });
       } else if (meta || fs.existsSync(path.join(runDir, ".nextflow.log")) || fs.existsSync(path.join(runDir, "samplesheet.v1.csv"))) {
@@ -145,6 +147,7 @@ export function listRuns() {
           duration: meta?.duration || "Saved",
           startedAt: meta?.startedAt || stat.mtimeMs,
           hasManifest: false,
+          hasWorkCache,
           source: "disk",
         });
       }
@@ -220,6 +223,51 @@ export function deleteRun(runId) {
   });
 
   return { ok: true, deleted: safeId };
+}
+
+export function cleanRunWorkCache(runId) {
+  if (!runId) return { ok: false, error: "Invalid run ID." };
+  const safeId = path.basename(String(runId));
+  if (!safeId || safeId === "." || safeId === "..") {
+    return { ok: false, error: "Invalid run ID." };
+  }
+  const active = activeRuns.get(safeId);
+  if (active && active.status === "running") {
+    return { ok: false, error: "Cannot clean work cache while run is active." };
+  }
+  const resolvedRuns = path.resolve(RUNS_DIR);
+  const workDir = path.resolve(path.join(RUNS_DIR, safeId, "work"));
+  if (!workDir.startsWith(resolvedRuns + path.sep)) {
+    return { ok: false, error: "Refused to clean path outside runs directory." };
+  }
+  if (!fs.existsSync(workDir)) {
+    return { ok: true, cleaned: false, message: "Work cache already clean." };
+  }
+
+  const trashRoot = path.join(path.dirname(resolvedRuns), ".trash");
+  const trashName = `${safeId}-work-${Date.now()}`;
+  const trashPath = path.join(trashRoot, trashName);
+  try {
+    fs.mkdirSync(trashRoot, { recursive: true });
+    fs.renameSync(workDir, trashPath);
+  } catch (err) {
+    return { ok: false, error: `Failed to clear work cache: ${err.message}` };
+  }
+
+  setImmediate(() => {
+    try {
+      fs.rmSync(trashPath, { recursive: true, force: true });
+    } catch {
+      const cleanupScript = [
+        `IMG=$(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -v '<none>' | head -n 1)`,
+        `if [ -n "$IMG" ]; then docker run --rm --entrypoint /bin/sh -v "${trashRoot}:/cleanup" "$IMG" -c 'rm -rf "/cleanup/${trashName}"' >/dev/null 2>&1 || true; fi`,
+      ].join("; ");
+      const child = spawn("bash", ["-c", cleanupScript], { detached: true, stdio: "ignore", env: getAugmentedEnv() });
+      child.unref();
+    }
+  });
+
+  return { ok: true, cleaned: true, runId: safeId };
 }
 
 export function openRunFolder(runId) {

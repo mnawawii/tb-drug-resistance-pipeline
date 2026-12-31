@@ -32,6 +32,7 @@ export const api = {
     }),
   stopRun: (runId: string) => jsonFetch<{ stopped: boolean }>(`/api/runs/${encodeURIComponent(runId)}/stop`, { method: "POST" }),
   deleteRun: (runId: string) => jsonFetch<{ ok: boolean; deleted?: string }>(`/api/runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
+  cleanRunCache: (runId: string) => jsonFetch<{ ok: boolean; cleaned?: boolean; message?: string }>(`/api/runs/${encodeURIComponent(runId)}/clean-cache`, { method: "POST" }),
   openRunFolder: (runId: string) => jsonFetch<{ ok: boolean; path?: string }>(`/api/runs/${encodeURIComponent(runId)}/open-folder`, { method: "POST" }),
   listSampleFastq: () => jsonFetch<{ available: boolean; files: { name: string; sizeBytes: number }[] }>("/api/sample-fastq/list"),
   saveSampleFastqFolder: (folderPath?: string) =>

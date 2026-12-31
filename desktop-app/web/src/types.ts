@@ -111,6 +111,7 @@ export interface RunSummary {
   duration: string;
   startedAt?: number;
   hasManifest?: boolean;
+  hasWorkCache?: boolean;
   source: string;
 }
 

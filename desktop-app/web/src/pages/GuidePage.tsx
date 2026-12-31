@@ -3,6 +3,7 @@ import type { EnvStatus, PageId } from "../types";
 import { api } from "../api";
 import { useI18n, LangSwitch } from "../i18n";
 import { Icon, StatusDot } from "../components/Icons";
+import { useToast } from "../components/Toast";
 
 interface Props {
   tab: "workflow" | "install" | "fastq";
@@ -30,6 +31,7 @@ export const GuidePage: React.FC<Props> = ({
   onUseSampleFolder,
 }) => {
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [section, setSection] = useState<"workflow" | "install" | "fastq" | "qc">(tab);
   const [sampleFiles, setSampleFiles] = useState<{ name: string; sizeBytes: number }[]>([]);
   const [savedSampleFolder, setSavedSampleFolder] = useState<string | null>(null);
@@ -55,6 +57,7 @@ export const GuidePage: React.FC<Props> = ({
       const res = await api.saveSampleFastqFolder(chosen || "");
       if (res.saved) {
         setSavedSampleFolder(res.folder);
+        showToast(t(`Saved sample FASTQ pair to ${res.folder}`, `File FASTQ contoh tersimpan di ${res.folder}`), "ok");
       }
     } catch {
       // ignore

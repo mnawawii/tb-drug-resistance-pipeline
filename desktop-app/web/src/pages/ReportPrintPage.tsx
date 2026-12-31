@@ -2,6 +2,7 @@ import React from "react";
 import type { CohortData, DrugCode, PageId, SampleRecord } from "../types";
 import { useI18n, LangSwitch } from "../i18n";
 import { Icon } from "../components/Icons";
+import { useToast } from "../components/Toast";
 
 interface Props {
   kind: "sample" | "batch";
@@ -12,6 +13,7 @@ interface Props {
 
 export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNavigate }) => {
   const { lang, t } = useI18n();
+  const { showToast } = useToast();
   const sample: SampleRecord | undefined =
     cohort?.samples.find((s) => s.sample_id === sampleId) ||
     cohort?.samples.find((s) => s.sample_id === "ERR4813953") ||
@@ -27,7 +29,10 @@ export const ReportPrintPage: React.FC<Props> = ({ kind, cohort, sampleId, onNav
     const desktop = (window as unknown as { tbGuardDesktop?: { savePdf: (name: string) => Promise<{ saved: boolean; path?: string }> } }).tbGuardDesktop;
     if (desktop?.savePdf) {
       const fname = kind === "sample" ? `${sample?.sample_id || "sample"}.report.pdf` : `${cohort?.batchId || "batch"}.report.pdf`;
-      await desktop.savePdf(fname);
+      const res = await desktop.savePdf(fname);
+      if (res?.saved) {
+        showToast(t(`Saved PDF: ${res.path || fname}`, `PDF tersimpan: ${res.path || fname}`), "ok");
+      }
       return;
     }
     window.print();

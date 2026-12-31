@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useI18n } from "../i18n";
 import { WorkbenchShell } from "../components/WorkbenchShell";
 import { Icon, StatusDot } from "../components/Icons";
+import { useToast } from "../components/Toast";
 
 interface Props {
   env: EnvStatus | null;
@@ -14,6 +15,8 @@ interface Props {
 
 export const NewRunPage: React.FC<Props> = ({ env, initialFolder, onNavigate, onLaunchRun }) => {
   const { t } = useI18n();
+  const { showToast } = useToast();
+  const isDesktop = Boolean((window as unknown as { tbGuardDesktop?: { isDesktop?: boolean } }).tbGuardDesktop?.isDesktop);
   const defaultBatch = `LOCAL-BATCH-${new Date().toISOString().slice(5, 10).replace("-", "")}`;
   const [batchId, setBatchId] = useState(defaultBatch);
   const [folderPath, setFolderPath] = useState(initialFolder || "");
@@ -53,7 +56,32 @@ export const NewRunPage: React.FC<Props> = ({ env, initialFolder, onNavigate, on
         handleAssayChange("tngs");
         setBatchId("SAMPLE-H37RV-TEST");
       }
-      setScanMsg(t(`Detected ${res.samples.length} paired FASTQ samples.`, `Ditemukan ${res.samples.length} pasangan sampel FASTQ.`));
+      const msg = t(`Detected ${res.samples.length} paired FASTQ samples.`, `Ditemukan ${res.samples.length} pasangan sampel FASTQ.`);
+      setScanMsg(msg);
+      showToast(msg, res.samples.length > 0 ? "ok" : "info");
+    }
+  };
+
+  const handleBrowseKraken2 = async () => {
+    const desktop = (window as unknown as { tbGuardDesktop?: { pickFolder: () => Promise<string | null> } }).tbGuardDesktop;
+    if (!desktop?.pickFolder) return;
+    const chosen = await desktop.pickFolder();
+    if (chosen) {
+      setKraken2DbPath(chosen);
+      showToast(t("Kraken2 DB folder selected.", "Folder DB Kraken2 dipilih."), "info");
+    }
+  };
+
+  const handleBrowsePdst = async () => {
+    const desktop = (window as unknown as { tbGuardDesktop?: { pickFile?: (opts?: Record<string, unknown>) => Promise<string | null> } }).tbGuardDesktop;
+    if (!desktop?.pickFile) return;
+    const chosen = await desktop.pickFile({
+      title: t("Select phenotypes.csv (pDST Reference)", "Pilih File phenotypes.csv (Referensi pDST)"),
+      filters: [{ name: "CSV / TSV", extensions: ["csv", "tsv"] }],
+    });
+    if (chosen) {
+      setPdstFile(chosen);
+      showToast(t("pDST CSV file selected.", "File CSV pDST dipilih."), "info");
     }
   };
 
@@ -273,32 +301,46 @@ export const NewRunPage: React.FC<Props> = ({ env, initialFolder, onNavigate, on
                 </label>
               ))}
               {useKraken2 && (
-                <label style={{ display: "flex", flexDirection: "column", gap: 5, paddingLeft: 24 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 5, paddingLeft: 24 }}>
                   <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--body)" }}>
                     {t("Kraken2 DB Folder (leave blank for default)", "Folder DB Kraken2 (kosongkan untuk default)")}
                   </span>
-                  <input
-                    value={kraken2DbPath}
-                    onChange={(e) => setKraken2DbPath(e.target.value)}
-                    placeholder={env?.kraken2.path || "~/.local/share/tb-guard/kraken2_db"}
-                    className="mono"
-                    style={{ padding: "7px 10px", borderRadius: 6, border: "1px solid var(--line-strong)", fontSize: 11.5, background: "#fff" }}
-                  />
-                </label>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <input
+                      value={kraken2DbPath}
+                      onChange={(e) => setKraken2DbPath(e.target.value)}
+                      placeholder={env?.kraken2.path || "~/.local/share/tb-guard/kraken2_db"}
+                      className="mono"
+                      style={{ flex: 1, padding: "7px 10px", borderRadius: 6, border: "1px solid var(--line-strong)", fontSize: 11.5, background: "#fff" }}
+                    />
+                    {isDesktop && (
+                      <button type="button" className="btn btn-outline btn-sm" onClick={handleBrowseKraken2}>
+                        {t("Browse…", "Pilih…")}
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
               {usePdst && (
-                <label style={{ display: "flex", flexDirection: "column", gap: 5, paddingLeft: 24 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 5, paddingLeft: 24 }}>
                   <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--body)" }}>
                     {t("pDST CSV File Path (phenotypes.csv)", "Path File CSV pDST (phenotypes.csv)")}
                   </span>
-                  <input
-                    value={pdstFile}
-                    onChange={(e) => setPdstFile(e.target.value)}
-                    placeholder="/home/user/data/phenotypes.csv"
-                    className="mono"
-                    style={{ padding: "7px 10px", borderRadius: 6, border: "1px solid var(--line-strong)", fontSize: 11.5, background: "#fff" }}
-                  />
-                </label>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <input
+                      value={pdstFile}
+                      onChange={(e) => setPdstFile(e.target.value)}
+                      placeholder="/home/user/data/phenotypes.csv"
+                      className="mono"
+                      style={{ flex: 1, padding: "7px 10px", borderRadius: 6, border: "1px solid var(--line-strong)", fontSize: 11.5, background: "#fff" }}
+                    />
+                    {isDesktop && (
+                      <button type="button" className="btn btn-outline btn-sm" onClick={handleBrowsePdst}>
+                        {t("Browse…", "Pilih…")}
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           </div>

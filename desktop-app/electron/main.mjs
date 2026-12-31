@@ -62,13 +62,29 @@ ipcMain.handle("tb-guard:pick-folder", async () => {
   const prefs = loadPrefs();
   const defaultPath = prefs.lastFolder && fs.existsSync(prefs.lastFolder) ? prefs.lastFolder : undefined;
   const res = await dialog.showOpenDialog(mainWindow, {
-    title: "Select Folder Containing FASTQ Files (.fastq.gz)",
+    title: "Select Folder",
     defaultPath,
     properties: ["openDirectory"],
   });
   if (res.canceled || !res.filePaths[0]) return null;
   const chosen = res.filePaths[0];
   savePrefs({ lastFolder: chosen });
+  return chosen;
+});
+
+ipcMain.handle("tb-guard:pick-file", async (_event, opts = {}) => {
+  if (!mainWindow) return null;
+  const prefs = loadPrefs();
+  const defaultPath = prefs.lastFileDir && fs.existsSync(prefs.lastFileDir) ? prefs.lastFileDir : prefs.lastFolder;
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: opts.title || "Select File",
+    defaultPath: defaultPath && fs.existsSync(defaultPath) ? defaultPath : undefined,
+    filters: Array.isArray(opts.filters) ? opts.filters : [{ name: "CSV / TSV Files", extensions: ["csv", "tsv", "txt"] }],
+    properties: ["openFile"],
+  });
+  if (res.canceled || !res.filePaths[0]) return null;
+  const chosen = res.filePaths[0];
+  savePrefs({ lastFileDir: path.dirname(chosen) });
   return chosen;
 });
 
