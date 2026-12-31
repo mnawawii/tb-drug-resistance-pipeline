@@ -2,6 +2,7 @@ export type PageId =
   | "welcome"
   | "guide"
   | "guide_install"
+  | "guide_fastq"
   | "home"
   | "new"
   | "monitor"
@@ -108,6 +109,8 @@ export interface RunSummary {
   resultSummary: string;
   status: string;
   duration: string;
+  startedAt?: number;
+  hasManifest?: boolean;
   source: string;
 }
 

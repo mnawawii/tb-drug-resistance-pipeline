@@ -18,9 +18,15 @@ export const App: React.FC = () => {
   const [activeRun, setActiveRun] = useState<LiveRun | null>(null);
   const [setupLogs, setSetupLogs] = useState<string[]>([]);
   const [setupBusyTarget, setSetupBusyTarget] = useState<string | null>(null);
-  const [selectedSampleId, setSelectedSampleId] = useState("ERR4813953");
+  const [selectedSampleId, setSelectedSampleId] = useState("");
+  const [prefillFolder, setPrefillFolder] = useState("");
 
   const loadBatch = useCallback((batchId?: string) => {
+    if (!batchId) {
+      setCohort(null);
+      setSelectedSampleId("");
+      return;
+    }
     api
       .getCohort(batchId)
       .then((data) => {
@@ -29,21 +35,38 @@ export const App: React.FC = () => {
           setSelectedSampleId(data.samples[0].sample_id);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        setCohort(null);
+      });
   }, []);
 
   const refreshEnv = useCallback(() => {
     api.getEnv().then(setEnv).catch(() => {});
   }, []);
 
-  const refreshRuns = useCallback(() => {
-    api.getRuns().then((r) => setRuns(r.runs)).catch(() => {});
-  }, []);
+  const refreshRuns = useCallback(
+    (autoLoadLatest = false) => {
+      api
+        .getRuns()
+        .then((r) => {
+          setRuns(r.runs);
+          if (autoLoadLatest) {
+            const latestDone = r.runs.find((x) => x.hasManifest);
+            if (latestDone) {
+              loadBatch(latestDone.id);
+            } else {
+              setCohort(null);
+            }
+          }
+        })
+        .catch(() => {});
+    },
+    [loadBatch]
+  );
 
   useEffect(() => {
     refreshEnv();
-    refreshRuns();
-    loadBatch();
+    refreshRuns(true);
 
     const ev = new EventSource("/api/events");
     ev.onmessage = (e) => {
@@ -57,9 +80,9 @@ export const App: React.FC = () => {
           refreshEnv();
         } else if (msg.type === "run_update" && msg.run) {
           setActiveRun(msg.run);
-          refreshRuns();
+          refreshRuns(false);
           if (msg.run.status === "completed") {
-            loadBatch(msg.run.batchId);
+            loadBatch(msg.run.id || msg.run.batchId);
           }
         }
       } catch {
@@ -69,15 +92,24 @@ export const App: React.FC = () => {
     return () => ev.close();
   }, [refreshEnv, refreshRuns, loadBatch]);
 
-  const handleOpenRun = (batchId: string, isRunning: boolean) => {
-    loadBatch(batchId);
+  const handleOpenRun = (runId: string, isRunning: boolean) => {
+    if (!isRunning) {
+      loadBatch(runId);
+    }
     setPage(isRunning ? "monitor" : "results");
+  };
+
+  const handleDeleteRun = async (runId: string) => {
+    await api.deleteRun(runId);
+    if (activeRun?.id === runId) setActiveRun(null);
+    const shouldReload = cohort?.batchId === runId;
+    refreshRuns(shouldReload);
   };
 
   const handleLaunchRun = async (payload: Record<string, unknown>) => {
     const res = await api.startRun(payload);
     setActiveRun(res.run);
-    refreshRuns();
+    refreshRuns(false);
     setPage("monitor");
   };
 
@@ -85,13 +117,18 @@ export const App: React.FC = () => {
     handleLaunchRun({ batchId: `H37RV-TEST-${new Date().toISOString().slice(11, 16).replace(":", "")}`, mode: "smoke_test" });
   };
 
+  const handleUseSampleFolder = (folder: string) => {
+    setPrefillFolder(folder);
+    setPage("new");
+  };
+
   if (page === "welcome") {
     return <WelcomePage env={env} onNavigate={setPage} onRefreshEnv={refreshEnv} />;
   }
-  if (page === "guide" || page === "guide_install") {
+  if (page === "guide" || page === "guide_install" || page === "guide_fastq") {
     return (
       <GuidePage
-        tab={page === "guide_install" ? "install" : "workflow"}
+        tab={page === "guide_install" ? "install" : page === "guide_fastq" ? "fastq" : "workflow"}
         env={env}
         setupLogs={setupLogs}
         setupBusyTarget={setupBusyTarget}
@@ -100,14 +137,31 @@ export const App: React.FC = () => {
         onRefreshEnv={refreshEnv}
         onNavigate={setPage}
         onRunSmokeTest={handleRunSmokeTest}
+        onUseSampleFolder={handleUseSampleFolder}
       />
     );
   }
   if (page === "home") {
-    return <HomePage env={env} runs={runs} onNavigate={setPage} onOpenRun={handleOpenRun} onRunSmokeTest={handleRunSmokeTest} />;
+    return (
+      <HomePage
+        env={env}
+        runs={runs}
+        onNavigate={setPage}
+        onOpenRun={handleOpenRun}
+        onDeleteRun={handleDeleteRun}
+        onRunSmokeTest={handleRunSmokeTest}
+      />
+    );
   }
   if (page === "new") {
-    return <NewRunPage env={env} cohort={cohort} onNavigate={setPage} onLaunchRun={handleLaunchRun} />;
+    return (
+      <NewRunPage
+        env={env}
+        initialFolder={prefillFolder}
+        onNavigate={setPage}
+        onLaunchRun={handleLaunchRun}
+      />
+    );
   }
   if (page === "monitor") {
     return <MonitorPage env={env} activeRun={activeRun} cohort={cohort} onNavigate={setPage} />;

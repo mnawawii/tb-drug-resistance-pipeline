@@ -25,24 +25,7 @@ export const MonitorPage: React.FC<Props> = ({ env, activeRun, cohort, onNavigat
     { title: t("Phylogeny & PDF", "Filogenetik & PDF"), sub: "IQ-TREE & Manifest" },
   ];
 
-  const run: LiveRun = activeRun || {
-    id: "CRYPTIC-COHORT-30",
-    batchId: "CRYPTIC-COHORT-30",
-    sampleCount: 30,
-    status: "completed",
-    progress: 100,
-    stageIndex: 5,
-    stageLabel: t("Completed — 29 QC passed, 1 QC failed", "Selesai — 29 lolos QC, 1 gagal QC"),
-    qcSummary: t("29 passed, 1 failed", "29 lolos, 1 gagal QC"),
-    duration: "18m 42s",
-    command: "nextflow run main.nf -profile docker --input samplesheet.v1.csv --pdst_file phenotypes.csv -resume",
-    logs: [
-      "[a1/4f02bc] process > VALIDATE_SAMPLESHEET (30/30) [100%]",
-      "[b3/9c11de] process > QC_GATE:EVALUATE_QC_GATE (30/30) [29 PASS, 1 FAIL: ERR2184327]",
-      "[e4/8a2c11] process > TBPROFILER_PROFILE (29/29) [100%]",
-      "[f7/3d90aa] process > GENERATE_REPORTS (Manifest v1) [100%]",
-    ],
-  };
+  const run = activeRun;
 
   return (
     <WorkbenchShell
@@ -54,19 +37,37 @@ export const MonitorPage: React.FC<Props> = ({ env, activeRun, cohort, onNavigat
           <strong style={{ fontSize: 15 }}>{t("Run Queue", "Antrean Proses")}</strong>
           <StatusDot
             label={
-              run.status === "running"
-                ? t("1 active run", "1 proses aktif")
-                : run.status === "failed"
-                  ? t("Failed", "Gagal")
-                  : t("Completed", "Selesai")
+              !run
+                ? t("Idle", "Siap")
+                : run.status === "running"
+                  ? t("1 active run", "1 proses aktif")
+                  : run.status === "failed"
+                    ? t("Failed", "Gagal")
+                    : run.status === "stopped"
+                      ? t("Stopped", "Dijeda")
+                      : t("Completed", "Selesai")
             }
-            color={run.status === "running" ? "var(--accent)" : run.status === "failed" ? "var(--err)" : "var(--ok)"}
-            textColor={run.status === "failed" ? "var(--err)" : "var(--muted)"}
+            color={
+              !run
+                ? "var(--subtle)"
+                : run.status === "running"
+                  ? "var(--accent)"
+                  : run.status === "failed"
+                    ? "var(--err)"
+                    : run.status === "stopped"
+                      ? "var(--warn)"
+                      : "var(--ok)"
+            }
+            textColor={run?.status === "failed" ? "var(--err)" : "var(--muted)"}
           />
         </>
       }
       topRight={
-        run.status === "running" ? (
+        !run ? (
+          <button className="btn btn-primary" onClick={() => onNavigate("new")}>
+            {t("New Analysis →", "Analisis Baru →")}
+          </button>
+        ) : run.status === "running" ? (
           <button className="btn btn-danger" onClick={() => api.stopRun(run.id)}>
             <Icon name="pause" size={14} color="var(--err)" />
             <span>{t("Stop (-resume safe)", "Hentikan (-resume aman)")}</span>
@@ -78,6 +79,27 @@ export const MonitorPage: React.FC<Props> = ({ env, activeRun, cohort, onNavigat
         )
       }
     >
+      {!run ? (
+        <div style={{ maxWidth: 680, padding: "24px 0", display: "flex", flexDirection: "column", gap: 12 }}>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>
+            {t("No Active Pipeline Run", "Tidak Ada Proses Pipeline Aktif")}
+          </h1>
+          <p style={{ margin: 0, fontSize: 14, color: "var(--muted)", lineHeight: 1.6 }}>
+            {t(
+              "Start a new analysis from a local FASTQ folder or download the bundled sample FASTQ files in the User Guide to monitor live progress here.",
+              "Mulai analisis baru dari folder FASTQ lokal atau unduh file FASTQ contoh di Panduan Penggunaan untuk memantau progres langsung di sini."
+            )}
+          </p>
+          <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
+            <button className="btn btn-primary" onClick={() => onNavigate("new")}>
+              {t("New Analysis", "Analisis Baru")}
+            </button>
+            <button className="btn btn-outline" onClick={() => onNavigate("guide_fastq")}>
+              {t("Download Sample FASTQ", "Unduh FASTQ Contoh")}
+            </button>
+          </div>
+        </div>
+      ) : (
       <div style={{ display: "flex", flexDirection: "column", gap: 24, maxWidth: 1120 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
           <div>
@@ -192,6 +214,7 @@ export const MonitorPage: React.FC<Props> = ({ env, activeRun, cohort, onNavigat
           </table>
         </div>
       </div>
+      )}
     </WorkbenchShell>
   );
 };

@@ -42,31 +42,61 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
       topLeft={
         <>
           <strong style={{ fontSize: 15 }}>{t("Results & Drugs", "Hasil & Obat")}</strong>
-          <span className="mono" style={{ fontSize: 13, color: "var(--muted)" }}>/ {cohort?.batchId || "CRYPTIC-COHORT-30"}</span>
+          {cohort && <span className="mono" style={{ fontSize: 13, color: "var(--muted)" }}>/ {cohort.batchId}</span>}
         </>
       }
       topRight={
-        <>
-          <button
-            className="btn btn-outline"
-            onClick={() => {
-              const id = cohort?.batchId || "CRYPTIC-BENCHMARK-30";
-              const a = document.createElement("a");
-              a.href = `/api/manifest?runId=${encodeURIComponent(id)}`;
-              a.download = `batch_${id}.manifest.v1.json`;
-              a.click();
-            }}
-          >
-            <Icon name="download" size={14} />
-            <span>Manifest JSON</span>
+        cohort ? (
+          <>
+            <button
+              className="btn btn-outline"
+              onClick={() => {
+                const a = document.createElement("a");
+                a.href = `/api/manifest?runId=${encodeURIComponent(cohort.batchId)}`;
+                a.download = `batch_${cohort.batchId}.manifest.v1.json`;
+                a.click();
+              }}
+            >
+              <Icon name="download" size={14} />
+              <span>Manifest JSON</span>
+            </button>
+            <button className="btn btn-primary" onClick={() => onNavigate("report_batch")}>
+              <Icon name="printer" size={14} color="#fff" />
+              <span>{t("Batch PDF Report", "Laporan Batch PDF")}</span>
+            </button>
+          </>
+        ) : (
+          <button className="btn btn-primary" onClick={() => onNavigate("new")}>
+            {t("New Analysis", "Analisis Baru")}
           </button>
-          <button className="btn btn-primary" onClick={() => onNavigate("report_batch")}>
-            <Icon name="printer" size={14} color="#fff" />
-            <span>{t("Batch PDF Report", "Laporan Batch PDF")}</span>
-          </button>
-        </>
+        )
       }
     >
+      {!cohort ? (
+        <div style={{ padding: "36px 40px", maxWidth: 720, display: "flex", flexDirection: "column", gap: 14 }}>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>
+            {t("No Analysis Results Loaded", "Belum Ada Hasil Analisis yang Dibuka")}
+          </h1>
+          <p style={{ margin: 0, fontSize: 14, color: "var(--muted)", lineHeight: 1.6 }}>
+            {t(
+              "Run an analysis from New Analysis or select a completed batch from Overview. If you don't have FASTQ files yet, download the bundled sample FASTQ pair from the User Guide.",
+              "Jalankan analisis dari menu Analisis Baru atau pilih batch yang sudah selesai dari Ringkasan. Jika belum punya file FASTQ, unduh pasangan FASTQ contoh di Panduan Penggunaan."
+            )}
+          </p>
+          <div style={{ display: "flex", gap: 10 }}>
+            <button className="btn btn-primary" onClick={() => onNavigate("new")}>
+              {t("New Analysis", "Analisis Baru")}
+            </button>
+            <button className="btn btn-outline" onClick={() => onNavigate("guide_fastq")}>
+              {t("Download Sample FASTQ", "Unduh FASTQ Contoh")}
+            </button>
+            <button className="btn btn-outline" onClick={() => onNavigate("home")}>
+              {t("Saved Runs", "Riwayat Analisis")}
+            </button>
+          </div>
+        </div>
+      ) : (
+      <>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", borderBottom: "1px solid var(--line)", background: "#fff", flexShrink: 0 }}>
         {[
           { lbl: t("QC GATE PASSED", "LOLOS KONTROL KUALITAS"), val: `${cohort?.qcPassed ?? 0} / ${cohort?.totalSamples ?? 0}`, sub: `${cohort?.qcFailed ?? 0} ${t("failed QC", "gagal QC")}`, col: "var(--ink)" },
@@ -260,6 +290,8 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
           </aside>
         )}
       </div>
+      </>
+      )}
     </WorkbenchShell>
   );
 };

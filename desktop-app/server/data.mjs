@@ -160,8 +160,8 @@ function parseKraken2ReportFile(reportPath, metrics = {}, isTngs = false) {
  * Parses a real Results Manifest v1 batch JSON from ~/.local/share/tb-guard/runs/<runId>/results/manifests/
  */
 export function loadRunCohortData(runId) {
-  if (!runId || runId === "CRYPTIC-BENCHMARK-30") {
-    return loadCrypticCohortData();
+  if (!runId) {
+    return null;
   }
   const runDir = path.join(RUNS_DIR, runId);
   const manifestsDir = path.join(runDir, "results", "manifests");

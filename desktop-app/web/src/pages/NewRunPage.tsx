@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import type { CohortData, EnvStatus, PageId } from "../types";
+import React, { useEffect, useState } from "react";
+import type { EnvStatus, PageId } from "../types";
 import { api } from "../api";
 import { useI18n } from "../i18n";
 import { WorkbenchShell } from "../components/WorkbenchShell";
@@ -7,15 +7,16 @@ import { Icon, StatusDot } from "../components/Icons";
 
 interface Props {
   env: EnvStatus | null;
-  cohort: CohortData | null;
+  initialFolder?: string;
   onNavigate: (p: PageId) => void;
   onLaunchRun: (payload: Record<string, unknown>) => void;
 }
 
-export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchRun }) => {
+export const NewRunPage: React.FC<Props> = ({ env, initialFolder, onNavigate, onLaunchRun }) => {
   const { t } = useI18n();
-  const [batchId, setBatchId] = useState("CRYPTIC-COHORT-30");
-  const [folderPath, setFolderPath] = useState("");
+  const defaultBatch = `LOCAL-BATCH-${new Date().toISOString().slice(5, 10).replace("-", "")}`;
+  const [batchId, setBatchId] = useState(defaultBatch);
+  const [folderPath, setFolderPath] = useState(initialFolder || "");
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [localSamples, setLocalSamples] = useState<{ sample_id: string; fastq_1: string; fastq_2: string }[]>([]);
   const [assay, setAssay] = useState<"wgs" | "tngs">("wgs");
@@ -37,16 +38,8 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
     }
   };
 
-  const displayedSamples =
-    localSamples.length > 0
-      ? localSamples
-      : (cohort?.samplesheet || []).slice(0, 6).map((s) => ({
-          sample_id: s.sample_id,
-          fastq_1: (s.fastq_1 || "").split("/").pop() || `${s.sample_id}_1.fastq.gz`,
-          fastq_2: (s.fastq_2 || "").split("/").pop() || `${s.sample_id}_2.fastq.gz`,
-        }));
-
-  const totalCount = localSamples.length > 0 ? localSamples.length : cohort?.totalSamples || 30;
+  const displayedSamples = localSamples;
+  const totalCount = localSamples.length;
 
   const handleScanFolder = async (targetPath?: string) => {
     const p = (targetPath ?? folderPath).trim();
@@ -56,12 +49,21 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
       setScanMsg(res.error);
     } else {
       setLocalSamples(res.samples);
-      if (batchId === "CRYPTIC-COHORT-30") {
-        setBatchId(`LOCAL-BATCH-${new Date().toISOString().slice(5, 10).replace("-", "")}`);
+      if (res.samples.some((s) => s.sample_id.includes("TB_SAMPLE_H37RV"))) {
+        handleAssayChange("tngs");
+        setBatchId("SAMPLE-H37RV-TEST");
       }
       setScanMsg(t(`Detected ${res.samples.length} paired FASTQ samples.`, `Ditemukan ${res.samples.length} pasangan sampel FASTQ.`));
     }
   };
+
+  useEffect(() => {
+    if (initialFolder) {
+      setFolderPath(initialFolder);
+      handleScanFolder(initialFolder);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFolder]);
 
   const handleNativeBrowse = async () => {
     const desktop = (window as unknown as { tbGuardDesktop?: { pickFolder: () => Promise<string | null> } }).tbGuardDesktop;
@@ -142,35 +144,55 @@ export const NewRunPage: React.FC<Props> = ({ env, cohort, onNavigate, onLaunchR
             {scanMsg && <span style={{ fontSize: 12, color: "var(--accent)" }}>{scanMsg}</span>}
           </div>
 
-          <table className="flat-table">
-            <thead>
-              <tr>
-                <th>{t("Sample ID", "ID Sampel")}</th>
-                <th>Read 1</th>
-                <th>Read 2</th>
-                <th style={{ textAlign: "right" }}>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {displayedSamples.map((s) => (
-                <tr key={s.sample_id}>
-                  <td className="mono" style={{ fontWeight: 600, color: "var(--ink)" }}>{s.sample_id}</td>
-                  <td className="mono" style={{ fontSize: 12 }}>{s.fastq_1.split("/").pop()}</td>
-                  <td className="mono" style={{ fontSize: 12 }}>{s.fastq_2.split("/").pop()}</td>
-                  <td style={{ textAlign: "right", color: "var(--ok)", fontWeight: 600, fontSize: 12 }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      <Icon name="check" size={13} color="var(--ok)" strokeWidth={2} />
-                      {t("Paired", "Cocok")}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {displayedSamples.length > 0 ? (
+            <>
+              <table className="flat-table">
+                <thead>
+                  <tr>
+                    <th>{t("Sample ID", "ID Sampel")}</th>
+                    <th>Read 1</th>
+                    <th>Read 2</th>
+                    <th style={{ textAlign: "right" }}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {displayedSamples.map((s) => (
+                    <tr key={s.sample_id}>
+                      <td className="mono" style={{ fontWeight: 600, color: "var(--ink)" }}>{s.sample_id}</td>
+                      <td className="mono" style={{ fontSize: 12 }}>{s.fastq_1.split("/").pop()}</td>
+                      <td className="mono" style={{ fontSize: 12 }}>{s.fastq_2.split("/").pop()}</td>
+                      <td style={{ textAlign: "right", color: "var(--ok)", fontWeight: 600, fontSize: 12 }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <Icon name="check" size={13} color="var(--ok)" strokeWidth={2} />
+                          {t("Paired", "Cocok")}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
 
-          <span style={{ fontSize: 12, color: "var(--subtle)" }}>
-            {t(`Showing ${displayedSamples.length} of ${totalCount} isolates in batch ${batchId}.`, `Menampilkan ${displayedSamples.length} dari ${totalCount} isolat pada batch ${batchId}.`)}
-          </span>
+              <span style={{ fontSize: 12, color: "var(--subtle)" }}>
+                {t(`Showing ${displayedSamples.length} of ${totalCount} isolates in batch ${batchId}.`, `Menampilkan ${displayedSamples.length} dari ${totalCount} isolat pada batch ${batchId}.`)}
+              </span>
+            </>
+          ) : (
+            <div style={{ border: "1px dashed var(--line-strong)", borderRadius: 8, padding: "28px 20px", textAlign: "center", background: "var(--bg-pane)" }}>
+              <strong style={{ fontSize: 13.5, display: "block", marginBottom: 4 }}>
+                {t("No FASTQ folder selected yet", "Belum ada folder FASTQ yang dipilih")}
+              </strong>
+              <p style={{ margin: "0 auto 12px", fontSize: 12.5, color: "var(--muted)", maxWidth: 420, lineHeight: 1.5 }}>
+                {t(
+                  "Browse a folder containing paired *_R1.fastq.gz and *_R2.fastq.gz files above, or download the sample FASTQ files in the User Guide to try a test run.",
+                  "Pilih folder berisi pasangan file *_R1.fastq.gz dan *_R2.fastq.gz di atas, atau unduh file FASTQ contoh di Panduan Penggunaan untuk mencoba."
+                )}
+              </p>
+              <button className="btn btn-outline btn-sm" onClick={() => onNavigate("guide_fastq")}>
+                <Icon name="download" size={13} />
+                <span>{t("Download Sample FASTQ", "Unduh File FASTQ Contoh")}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <aside

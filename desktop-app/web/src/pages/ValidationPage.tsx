@@ -15,7 +15,7 @@ interface Props {
 export const ValidationPage: React.FC<Props> = ({ env, cohort, onNavigate }) => {
   const { t } = useI18n();
   const rows = cohort?.validation || [];
-  const isRealNoPdst = Boolean(cohort?.isRealRun) && rows.length === 0;
+  const isRealNoPdst = !cohort || rows.length === 0;
 
   return (
     <WorkbenchShell
@@ -26,29 +26,44 @@ export const ValidationPage: React.FC<Props> = ({ env, cohort, onNavigate }) => 
       topLeft={
         <>
           <strong style={{ fontSize: 15 }}>{t("Validation & Tree", "Validasi & Pohon")}</strong>
-          <span className="mono" style={{ fontSize: 13, color: "var(--muted)" }}>
-            / {cohort?.batchId || "CRYPTIC-COHORT-30"} (n = {cohort?.qcPassed ?? 0})
-          </span>
+          {cohort && (
+            <span className="mono" style={{ fontSize: 13, color: "var(--muted)" }}>
+              / {cohort.batchId} (n = {cohort.qcPassed})
+            </span>
+          )}
         </>
       }
       topRight={
-        <button className="btn btn-primary" onClick={() => onNavigate("report_batch")}>
-          <Icon name="printer" size={14} color="#fff" />
-          <span>{t("Batch A4 PDF Report", "Laporan Batch A4 PDF")}</span>
-        </button>
+        cohort ? (
+          <button className="btn btn-primary" onClick={() => onNavigate("report_batch")}>
+            <Icon name="printer" size={14} color="#fff" />
+            <span>{t("Batch A4 PDF Report", "Laporan Batch A4 PDF")}</span>
+          </button>
+        ) : (
+          <button className="btn btn-primary" onClick={() => onNavigate("new")}>
+            {t("New Analysis", "Analisis Baru")}
+          </button>
+        )
       }
     >
       {isRealNoPdst ? (
         <div style={{ padding: "36px 40px", maxWidth: 820, display: "flex", flexDirection: "column", gap: 18 }}>
           <div>
             <h1 style={{ margin: "0 0 6px", fontSize: 20, fontWeight: 700 }}>
-              {t("No pDST Validation Attached to This Batch", "Tidak Ada Data Validasi pDST pada Batch Ini")}
+              {cohort
+                ? t("No pDST Validation Attached to This Batch", "Tidak Ada Data Validasi pDST pada Batch Ini")
+                : t("No Validation Results Yet", "Belum Ada Hasil Validasi")}
             </h1>
             <p style={{ margin: 0, fontSize: 14, color: "var(--body)", lineHeight: 1.65 }}>
-              {t(
-                `Batch ${cohort?.batchId} (${cohort?.totalSamples ?? 0} local isolates) was analyzed without a phenotypic DST (phenotypes.csv) reference table. Sensitivity, specificity, and discordance hypotheses are only computed when pDST data is supplied.`,
-                `Batch ${cohort?.batchId} (${cohort?.totalSamples ?? 0} isolat lokal) dianalisis tanpa file referensi kultur fenotipik (phenotypes.csv). Sensitivitas, spesifisitas, dan hipotesis diskordan hanya dihitung ketika data pDST dilampirkan.`
-              )}
+              {cohort
+                ? t(
+                    `Batch ${cohort.batchId} (${cohort.totalSamples} isolates) was analyzed without a phenotypic DST (phenotypes.csv) reference table. Sensitivity, specificity, and discordance hypotheses are only computed when pDST data is supplied.`,
+                    `Batch ${cohort.batchId} (${cohort.totalSamples} isolat) dianalisis tanpa file referensi kultur fenotipik (phenotypes.csv). Sensitivitas, spesifisitas, dan hipotesis diskordan hanya dihitung ketika data pDST dilampirkan.`
+                  )
+                : t(
+                    "Run an analysis with a local phenotypes.csv file attached in New Analysis to view Wilson 95% CI sensitivity, specificity, and discordance analysis.",
+                    "Jalankan analisis dengan melampirkan file phenotypes.csv lokal pada menu Analisis Baru untuk melihat sensitivitas, spesifisitas Wilson 95% CI, dan analisis diskordan."
+                  )}
             </p>
           </div>
           <div className="left-callout">
@@ -57,17 +72,17 @@ export const ValidationPage: React.FC<Props> = ({ env, cohort, onNavigate }) => 
             </strong>
             <p style={{ margin: 0, fontSize: 13, color: "var(--body)", lineHeight: 1.55 }}>
               {t(
-                "Enable 'pDST Validation (Optional phenotypes.csv)' in New Analysis and provide the path to your phenotypes.csv file, or open the 30-isolate CRyPTIC benchmark from Overview to explore the full Wilson 95% CI validation and phylogeny demo.",
-                "Aktifkan opsi 'Validasi Kultur pDST (Opsional phenotypes.csv)' di halaman Analisis Baru dan isi path file phenotypes.csv Anda, atau buka kohort benchmark 30 isolat CRyPTIC dari Ringkasan untuk melihat contoh lengkap validasi Wilson 95% CI dan pohon filogenetik."
+                "Enable 'pDST Validation (Optional phenotypes.csv)' in New Analysis and provide the path to your phenotypes.csv file.",
+                "Aktifkan opsi 'Validasi Kultur pDST (Opsional phenotypes.csv)' di halaman Analisis Baru dan isi path file phenotypes.csv Anda."
               )}
             </p>
           </div>
           <div style={{ display: "flex", gap: 10 }}>
-            <button className="btn btn-primary" onClick={() => onNavigate("results")}>
-              {t("Back to Results & Drugs", "Kembali ke Hasil & Obat")}
+            <button className="btn btn-primary" onClick={() => onNavigate(cohort ? "results" : "new")}>
+              {cohort ? t("Back to Results & Drugs", "Kembali ke Hasil & Obat") : t("New Analysis", "Analisis Baru")}
             </button>
             <button className="btn btn-outline" onClick={() => onNavigate("home")}>
-              {t("Open Overview", "Buka Ringkasan")}
+              {t("Saved Runs", "Riwayat Analisis")}
             </button>
           </div>
         </div>

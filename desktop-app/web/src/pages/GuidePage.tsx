@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { EnvStatus, PageId } from "../types";
 import { api } from "../api";
 import { useI18n, LangSwitch } from "../i18n";
 import { Icon, StatusDot } from "../components/Icons";
 
 interface Props {
-  tab: "workflow" | "install";
+  tab: "workflow" | "install" | "fastq";
   env: EnvStatus | null;
   setupLogs: string[];
   setupBusyTarget: string | null;
@@ -14,6 +14,7 @@ interface Props {
   onRefreshEnv: () => void;
   onNavigate: (p: PageId) => void;
   onRunSmokeTest: () => void;
+  onUseSampleFolder: (folder: string) => void;
 }
 
 export const GuidePage: React.FC<Props> = ({
@@ -26,10 +27,41 @@ export const GuidePage: React.FC<Props> = ({
   onRefreshEnv,
   onNavigate,
   onRunSmokeTest,
+  onUseSampleFolder,
 }) => {
   const { t } = useI18n();
   const [section, setSection] = useState<"workflow" | "install" | "fastq" | "qc">(tab);
+  const [sampleFiles, setSampleFiles] = useState<{ name: string; sizeBytes: number }[]>([]);
+  const [savedSampleFolder, setSavedSampleFolder] = useState<string | null>(null);
+  const [savingSample, setSavingSample] = useState(false);
   const busy = setupBusyTarget;
+
+  useEffect(() => {
+    setSection(tab);
+  }, [tab]);
+
+  useEffect(() => {
+    api
+      .listSampleFastq()
+      .then((res) => setSampleFiles(res.files || []))
+      .catch(() => {});
+  }, []);
+
+  const handleSaveSampleFolder = async () => {
+    setSavingSample(true);
+    try {
+      const desktop = (window as unknown as { tbGuardDesktop?: { pickFolder: () => Promise<string | null> } }).tbGuardDesktop;
+      const chosen = desktop?.pickFolder ? await desktop.pickFolder() : "";
+      const res = await api.saveSampleFastqFolder(chosen || "");
+      if (res.saved) {
+        setSavedSampleFolder(res.folder);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setSavingSample(false);
+    }
+  };
 
   const handleInstallNextflow = async () => {
     onClearSetupLogs();
@@ -392,16 +424,94 @@ export const GuidePage: React.FC<Props> = ({
             )}
 
             {section === "fastq" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700 }}>
-                  {t("Preparing FASTQ Files", "Menyiapkan File FASTQ")}
-                </h1>
-                <p style={{ margin: 0, color: "var(--body)", lineHeight: 1.65 }}>
-                  {t(
-                    "Place paired Illumina reads (*_R1.fastq.gz / *_R2.fastq.gz or *_1.fastq.gz / *_2.fastq.gz) in a single folder. In New Analysis, select that folder and TB-Guard automatically pairs every sample into a schema-valid Samplesheet v1 CSV.",
-                    "Letakkan pasangan file sekuensing Illumina (*_R1.fastq.gz dan *_R2.fastq.gz atau *_1.fastq.gz / *_2.fastq.gz) di dalam satu folder. Pada halaman Analisis Baru, pilih folder tersebut dan TB-Guard akan memasangkan seluruh sampel ke format Samplesheet v1 secara otomatis."
+              <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+                <div>
+                  <h1 style={{ margin: "0 0 6px", fontSize: 24, fontWeight: 700 }}>
+                    {t("Preparing FASTQ Files & Sample Data", "Menyiapkan File FASTQ & Data Contoh")}
+                  </h1>
+                  <p style={{ margin: 0, color: "var(--body)", lineHeight: 1.65 }}>
+                    {t(
+                      "Place paired Illumina reads (*_R1.fastq.gz / *_R2.fastq.gz or *_1.fastq.gz / *_2.fastq.gz) in a single folder. In New Analysis, select that folder and TB-Guard automatically pairs every sample into a schema-valid Samplesheet v1 CSV.",
+                      "Letakkan pasangan file sekuensing Illumina (*_R1.fastq.gz dan *_R2.fastq.gz atau *_1.fastq.gz / *_2.fastq.gz) di dalam satu folder. Pada halaman Analisis Baru, pilih folder tersebut dan TB-Guard akan memasangkan seluruh sampel ke format Samplesheet v1 secara otomatis."
+                    )}
+                  </p>
+                </div>
+
+                <div
+                  style={{
+                    border: "1px solid var(--line)",
+                    borderRadius: 8,
+                    background: "var(--bg-pane)",
+                    padding: "20px 22px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 14,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+                    <div>
+                      <strong style={{ fontSize: 15, display: "block", marginBottom: 4 }}>
+                        {t("Sample FASTQ Files for Testing (Synthetic H37Rv · rpoB S450L)", "File FASTQ Contoh untuk Uji Coba (Sintetis H37Rv · rpoB S450L)")}
+                      </strong>
+                      <p style={{ margin: 0, fontSize: 13, color: "var(--body)", lineHeight: 1.55 }}>
+                        {t(
+                          "Download this paired synthetic M. tuberculosis H37Rv sample (with a planted Rifampicin-resistance rpoB p.Ser450Leu mutation, ~650 KB total) to test the full pipeline yourself using tNGS (Targeted / Amplicon) mode.",
+                          "Unduh pasangan sampel sintetis M. tuberculosis H37Rv ini (dengan mutasi resistensi Rifampisin rpoB p.Ser450Leu, total ~650 KB) untuk mencoba menjalankan pipeline sendiri menggunakan mode tNGS (Targeted / Amplicon)."
+                        )}
+                      </p>
+                    </div>
+                    <button
+                      className="btn btn-primary btn-sm"
+                      disabled={savingSample || sampleFiles.length === 0}
+                      onClick={handleSaveSampleFolder}
+                      style={{ whiteSpace: "nowrap" }}
+                    >
+                      <Icon name="download" size={13} color="#fff" />
+                      <span>{savingSample ? t("Saving...", "Menyimpan...") : t("Save Pair to Folder…", "Simpan ke Folder…")}</span>
+                    </button>
+                  </div>
+
+                  {sampleFiles.length > 0 ? (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                      {sampleFiles.map((f) => (
+                        <div key={f.name} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <div>
+                            <code className="mono" style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink)" }}>{f.name}</code>
+                            <span className="mono" style={{ fontSize: 11.5, color: "var(--muted)", marginLeft: 10 }}>
+                              {(f.sizeBytes / 1024).toFixed(0)} KB
+                            </span>
+                          </div>
+                          <a
+                            href={`/api/sample-fastq/download?file=${encodeURIComponent(f.name)}`}
+                            download={f.name}
+                            className="btn btn-outline btn-sm"
+                            style={{ textDecoration: "none", fontSize: 11.5 }}
+                          >
+                            {t("Download", "Unduh")}
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <span style={{ fontSize: 12.5, color: "var(--muted)" }}>
+                      {t("Sample FASTQ archive is bundled in the packaged desktop release.", "Arsip FASTQ contoh dibundel di dalam rilis paket aplikasi desktop.")}
+                    </span>
                   )}
-                </p>
+
+                  {savedSampleFolder && (
+                    <div className="left-callout ok" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                      <div>
+                        <strong style={{ fontSize: 12.5, display: "block" }}>
+                          {t("Saved sample FASTQ pair to:", "Pasangan FASTQ contoh tersimpan di:")}
+                        </strong>
+                        <code className="mono" style={{ fontSize: 11.5, color: "var(--body)" }}>{savedSampleFolder}</code>
+                      </div>
+                      <button className="btn btn-primary btn-sm" onClick={() => onUseSampleFolder(savedSampleFolder)}>
+                        {t("Open in New Analysis →", "Buka di Analisis Baru →")}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 

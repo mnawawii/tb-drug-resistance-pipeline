@@ -31,4 +31,13 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   stopRun: (runId: string) => jsonFetch<{ stopped: boolean }>(`/api/runs/${encodeURIComponent(runId)}/stop`, { method: "POST" }),
+  deleteRun: (runId: string) => jsonFetch<{ ok: boolean; deleted?: string }>(`/api/runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
+  openRunFolder: (runId: string) => jsonFetch<{ ok: boolean; path?: string }>(`/api/runs/${encodeURIComponent(runId)}/open-folder`, { method: "POST" }),
+  listSampleFastq: () => jsonFetch<{ available: boolean; files: { name: string; sizeBytes: number }[] }>("/api/sample-fastq/list"),
+  saveSampleFastqFolder: (folderPath?: string) =>
+    jsonFetch<{ saved: boolean; folder: string; files: string[] }>("/api/sample-fastq/save-folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folderPath: folderPath || "" }),
+    }),
 };

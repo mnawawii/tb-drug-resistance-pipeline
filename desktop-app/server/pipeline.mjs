@@ -72,48 +72,81 @@ function stageSafeFastqPaths(outDir, samples) {
   });
 }
 
+function writeRunMeta(outDir, meta) {
+  try {
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, "run_meta.json"), JSON.stringify(meta, null, 2));
+  } catch {
+    // ignore write errors
+  }
+}
+
+function readRunMeta(outDir) {
+  try {
+    const p = path.join(outDir, "run_meta.json");
+    if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, "utf8"));
+  } catch {
+    // ignore corrupt meta
+  }
+  return null;
+}
+
 export function listRuns() {
   ensureAppDirs();
-  const baseRuns = [
-    {
-      id: "CRYPTIC-BENCHMARK-30",
-      batchId: "CRYPTIC-BENCHMARK-30",
-      sampleCount: 30,
-      qcSummary: "29 PASS, 1 FAIL",
-      resultSummary: "89.1% pDST concordance (benchmark)",
-      status: "completed",
-      duration: "18m 42s",
-      source: "benchmark",
-    },
-  ];
 
-  // Scan persisted real runs from ~/.local/share/tb-guard/runs/
+  // Scan ALL persisted runs from ~/.local/share/tb-guard/runs/
   const diskRuns = [];
   if (fs.existsSync(RUNS_DIR)) {
     const dirs = fs.readdirSync(RUNS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory());
     for (const d of dirs) {
       if (activeRuns.has(d.name)) continue;
-      const manifestsDir = path.join(RUNS_DIR, d.name, "results", "manifests");
-      if (!fs.existsSync(manifestsDir)) continue;
-      const batchFile = fs.readdirSync(manifestsDir).find((f) => f.startsWith("batch_") && f.endsWith(".manifest.v1.json"));
-      if (!batchFile) continue;
-      try {
-        const m = JSON.parse(fs.readFileSync(path.join(manifestsDir, batchFile), "utf8"));
-        const s = m.summary || {};
+      const runDir = path.join(RUNS_DIR, d.name);
+      const stat = fs.statSync(runDir);
+      const meta = readRunMeta(runDir);
+      const manifestsDir = path.join(runDir, "results", "manifests");
+      const batchFile = fs.existsSync(manifestsDir)
+        ? fs.readdirSync(manifestsDir).find((f) => f.startsWith("batch_") && f.endsWith(".manifest.v1.json"))
+        : null;
+
+      let manifest = null;
+      if (batchFile) {
+        try {
+          manifest = JSON.parse(fs.readFileSync(path.join(manifestsDir, batchFile), "utf8"));
+        } catch {
+          manifest = null;
+        }
+      }
+
+      if (manifest) {
+        const s = manifest.summary || {};
         const passed = (s.qc_pass ?? 0) + (s.qc_warn ?? 0);
         const failed = s.qc_fail ?? 0;
         diskRuns.push({
           id: d.name,
-          batchId: m.batch_id || d.name,
-          sampleCount: s.total_samples ?? (m.samples?.length || 0),
+          batchId: manifest.batch_id || meta?.batchId || d.name,
+          sampleCount: s.total_samples ?? (manifest.samples?.length || meta?.sampleCount || 0),
           qcSummary: `${passed} PASS, ${failed} FAIL`,
-          resultSummary: passed > 0 ? "Manifest v1 ready" : "All samples failed WGS QC Gate",
+          resultSummary: passed > 0 ? "Manifest v1 ready" : "All samples failed QC Gate",
           status: "completed",
-          duration: "Saved",
+          duration: meta?.duration || "Saved",
+          startedAt: meta?.startedAt || stat.mtimeMs,
+          hasManifest: true,
           source: "disk",
         });
-      } catch {
-        // ignore unreadable manifest
+      } else if (meta || fs.existsSync(path.join(runDir, ".nextflow.log")) || fs.existsSync(path.join(runDir, "samplesheet.v1.csv"))) {
+        const st = meta?.status === "running" ? "stopped" : (meta?.status || "failed");
+        diskRuns.push({
+          id: d.name,
+          batchId: meta?.batchId || d.name,
+          sampleCount: meta?.sampleCount || 0,
+          qcSummary: meta?.qcSummary || "No manifest yet",
+          resultSummary: meta?.stageLabel || (st === "stopped" ? "Stopped (-resume safe)" : "Incomplete / Failed"),
+          status: st,
+          duration: meta?.duration || "Saved",
+          startedAt: meta?.startedAt || stat.mtimeMs,
+          hasManifest: false,
+          source: "disk",
+        });
       }
     }
   }
@@ -126,9 +159,53 @@ export function listRuns() {
     resultSummary: r.stageLabel,
     status: r.status,
     duration: formatElapsed(r.startedAt, r.endedAt),
+    startedAt: r.startedAt,
+    hasManifest: r.status === "completed",
     source: "live",
   }));
-  return [...live, ...diskRuns, ...baseRuns];
+
+  return [...live, ...diskRuns].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
+}
+
+export function deleteRun(runId) {
+  if (!runId) return { ok: false, error: "Invalid run ID." };
+  const safeId = path.basename(String(runId));
+  if (!safeId || safeId === "." || safeId === "..") {
+    return { ok: false, error: "Invalid run ID." };
+  }
+  const active = activeRuns.get(safeId);
+  if (active) {
+    if (active.child) {
+      try {
+        active.child.kill("SIGINT");
+      } catch {
+        // ignore
+      }
+    }
+    activeRuns.delete(safeId);
+  }
+  const targetDir = path.join(RUNS_DIR, safeId);
+  const resolvedRuns = path.resolve(RUNS_DIR);
+  const resolvedTarget = path.resolve(targetDir);
+  if (!resolvedTarget.startsWith(resolvedRuns + path.sep)) {
+    return { ok: false, error: "Refused to delete path outside runs directory." };
+  }
+  if (fs.existsSync(resolvedTarget)) {
+    fs.rmSync(resolvedTarget, { recursive: true, force: true });
+  }
+  return { ok: true, deleted: safeId };
+}
+
+export function openRunFolder(runId) {
+  const safeId = path.basename(String(runId || ""));
+  const runDir = path.join(RUNS_DIR, safeId);
+  const resultsDir = path.join(runDir, "results");
+  const target = fs.existsSync(resultsDir) ? resultsDir : fs.existsSync(runDir) ? runDir : null;
+  if (!target) return { ok: false, error: "Run folder not found." };
+  const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+  const child = spawn(cmd, [target], { detached: true, stdio: "ignore" });
+  child.unref();
+  return { ok: true, path: target };
 }
 
 function formatElapsed(start, end) {
@@ -202,7 +279,8 @@ export function startPipelineRun(opts, broadcast) {
     id: runId,
     batchId: runId,
     mode: opts.mode || "local",
-    sampleCount: opts.mode === "smoke_test" ? 3 : (opts.samples?.length || 30),
+    assay: opts.assay || "wgs",
+    sampleCount: opts.mode === "smoke_test" ? 3 : (opts.samples?.length || 0),
     status: "running",
     progress: 5,
     stageIndex: 0,
@@ -210,12 +288,26 @@ export function startPipelineRun(opts, broadcast) {
     qcSummary: "Waiting for QC results...",
     startedAt: Date.now(),
     endedAt: null,
+    outDir,
     command: `nextflow ${args.join(" ")}`,
     logs: [],
     child: null,
   };
 
   activeRuns.set(runId, runState);
+  writeRunMeta(outDir, {
+    id: runState.id,
+    batchId: runState.batchId,
+    mode: runState.mode,
+    assay: runState.assay,
+    sampleCount: runState.sampleCount,
+    status: runState.status,
+    stageLabel: runState.stageLabel,
+    qcSummary: runState.qcSummary,
+    startedAt: runState.startedAt,
+    endedAt: null,
+    duration: "0m 00s",
+  });
 
   const pushLog = (line) => {
     // Strip ANSI & OSC terminal hyperlink escape sequences for clean log output
@@ -267,6 +359,20 @@ export function startPipelineRun(opts, broadcast) {
   child.on("error", (err) => {
     runState.status = "failed";
     runState.endedAt = Date.now();
+    runState.stageLabel = `Failed to start Nextflow: ${err.message}`;
+    writeRunMeta(outDir, {
+      id: runState.id,
+      batchId: runState.batchId,
+      mode: runState.mode,
+      assay: runState.assay,
+      sampleCount: runState.sampleCount,
+      status: runState.status,
+      stageLabel: runState.stageLabel,
+      qcSummary: runState.qcSummary,
+      startedAt: runState.startedAt,
+      endedAt: runState.endedAt,
+      duration: formatElapsed(runState.startedAt, runState.endedAt),
+    });
     pushLog(`Failed to start Nextflow: ${err.message}. Install Nextflow in User Guide -> Tools & Environment Setup.`);
     broadcast({ type: "run_update", run: serializeRun(runState) });
   });
@@ -276,6 +382,19 @@ export function startPipelineRun(opts, broadcast) {
       runState.status = code === 0 ? "completed" : "failed";
       runState.progress = code === 0 ? 100 : runState.progress;
       runState.stageLabel = code === 0 ? "Completed — Reports ready" : `Exited with code ${code}`;
+      writeRunMeta(outDir, {
+        id: runState.id,
+        batchId: runState.batchId,
+        mode: runState.mode,
+        assay: runState.assay,
+        sampleCount: runState.sampleCount,
+        status: runState.status,
+        stageLabel: runState.stageLabel,
+        qcSummary: runState.qcSummary,
+        startedAt: runState.startedAt,
+        endedAt: runState.endedAt,
+        duration: formatElapsed(runState.startedAt, runState.endedAt),
+      });
       broadcast({ type: "run_update", run: serializeRun(runState) });
     }
   });
@@ -289,6 +408,21 @@ export function stopPipelineRun(runId, broadcast) {
   r.status = "stopped";
   r.endedAt = Date.now();
   r.stageLabel = "Stopped by user (resumable with -resume)";
+  if (r.outDir) {
+    writeRunMeta(r.outDir, {
+      id: r.id,
+      batchId: r.batchId,
+      mode: r.mode,
+      assay: r.assay,
+      sampleCount: r.sampleCount,
+      status: r.status,
+      stageLabel: r.stageLabel,
+      qcSummary: r.qcSummary,
+      startedAt: r.startedAt,
+      endedAt: r.endedAt,
+      duration: formatElapsed(r.startedAt, r.endedAt),
+    });
+  }
   r.child.kill("SIGINT");
   broadcast({ type: "run_update", run: serializeRun(r) });
   return true;

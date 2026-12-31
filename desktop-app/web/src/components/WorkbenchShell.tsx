@@ -74,7 +74,7 @@ export const WorkbenchShell: React.FC<Props> = ({
 
           <nav style={{ display: "flex", flexDirection: "column", gap: 3 }}>
             {nav.map((item) => {
-              const isAct = active === item.id || (item.id === "guide" && active === "guide_install");
+              const isAct = active === item.id || (item.id === "guide" && (active === "guide_install" || active === "guide_fastq"));
               return (
                 <button
                   key={item.id}

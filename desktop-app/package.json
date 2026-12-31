@@ -35,6 +35,7 @@
       "electron/**/*",
       "server/**/*",
       "web/dist/**/*",
+      "sample-data/**/*",
       "build/icon.png",
       "package.json"
     ],
