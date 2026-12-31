@@ -190,9 +190,35 @@ export function deleteRun(runId) {
   if (!resolvedTarget.startsWith(resolvedRuns + path.sep)) {
     return { ok: false, error: "Refused to delete path outside runs directory." };
   }
-  if (fs.existsSync(resolvedTarget)) {
-    fs.rmSync(resolvedTarget, { recursive: true, force: true });
+  if (!fs.existsSync(resolvedTarget)) {
+    return { ok: true, deleted: safeId };
   }
+
+  // Move to hidden .trash immediately (<1ms) so UI never hangs even on large or root-owned Docker work/ trees
+  const trashRoot = path.join(path.dirname(resolvedRuns), ".trash");
+  const trashName = `${safeId}-${Date.now()}`;
+  const trashPath = path.join(trashRoot, trashName);
+  try {
+    fs.mkdirSync(trashRoot, { recursive: true });
+    fs.renameSync(resolvedTarget, trashPath);
+  } catch (err) {
+    return { ok: false, error: `Failed to remove run folder: ${err.message}` };
+  }
+
+  // Asynchronous background cleanup: try native rm first, then fallback to any cached Docker image for root-owned files
+  setImmediate(() => {
+    try {
+      fs.rmSync(trashPath, { recursive: true, force: true });
+    } catch {
+      const cleanupScript = [
+        `IMG=$(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -v '<none>' | head -n 1)`,
+        `if [ -n "$IMG" ]; then docker run --rm --entrypoint /bin/sh -v "${trashRoot}:/cleanup" "$IMG" -c 'rm -rf "/cleanup/${trashName}"' >/dev/null 2>&1 || true; fi`,
+      ].join("; ");
+      const child = spawn("bash", ["-c", cleanupScript], { detached: true, stdio: "ignore", env: getAugmentedEnv() });
+      child.unref();
+    }
+  });
+
   return { ok: true, deleted: safeId };
 }
 

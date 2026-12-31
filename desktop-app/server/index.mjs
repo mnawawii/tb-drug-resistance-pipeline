@@ -221,9 +221,13 @@ export function createTbGuardServer(webDistDir = WEB_DIST) {
     }
 
     if (pathname.startsWith("/api/runs/") && req.method === "DELETE") {
-      const runId = decodeURIComponent(pathname.split("/")[3] || "");
-      const out = deleteRun(runId);
-      return sendJson(res, out.ok ? 200 : 400, out);
+      try {
+        const runId = decodeURIComponent(pathname.split("/")[3] || "");
+        const out = deleteRun(runId);
+        return sendJson(res, out.ok ? 200 : 400, out);
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: err?.message || "Delete failed" });
+      }
     }
 
     if (pathname.startsWith("/api/runs/") && req.method === "GET") {
