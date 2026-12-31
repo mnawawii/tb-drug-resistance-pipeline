@@ -56,7 +56,8 @@ function emptyDrugs(fillVal) {
   return Object.fromEntries(ALL_DRUGS.map((d) => [d, fillVal]));
 }
 
-const MTBC_SPECIES_RE = /^Mycobacterium (tuberculosis|bovis|africanum|microti|canettii|caprae|pinnipedii|mungi|orygis)/i;
+const MTBC_SPECIES_RE = /^Mycobacterium (tuberculosis|bovis|africanum|microti|canettii?|caprae|pinnipedii|mungi|orygis)/i;
+const MTBC_TAXIDS = new Set(["77643", "1773", "1765", "33894", "1806", "78331", "115862", "194542", "1866885"]);
 
 function parseKraken2ReportFile(reportPath, metrics = {}) {
   const hasFile = reportPath && fs.existsSync(reportPath);
@@ -64,9 +65,11 @@ function parseKraken2ReportFile(reportPath, metrics = {}) {
   if (!hasFile && !methodIsKraken) return null;
 
   let mtbcPct = null;
+  let mtbcEntry = null;
   let unclassifiedPct = 0;
   let unclassifiedReads = 0;
-  const speciesRows = [];
+  const nonMtbcSpecies = [];
+  const mtbcSpeciesFallback = [];
 
   if (hasFile) {
     const raw = fs.readFileSync(reportPath, "utf8");
@@ -86,28 +89,37 @@ function parseKraken2ReportFile(reportPath, metrics = {}) {
         unclassifiedReads = cladeReads;
       } else if (taxid === "77643") {
         mtbcPct = pct;
+        if (cladeReads > 0) {
+          mtbcEntry = { name, taxid, reads: cladeReads, pct, category: "Target (MTBC)" };
+        }
       } else if (taxid === "1773" && mtbcPct == null) {
         mtbcPct = pct;
       }
 
       if (rank === "S" && cladeReads > 0) {
-        let category = "Contaminant";
-        if (taxid === "1773" || MTBC_SPECIES_RE.test(name)) {
-          category = "Target (MTBC)";
-        } else if (/^Mycobacterium\b/i.test(name)) {
-          category = "Non-MTBC (NTM)";
-        } else if (taxid === "9606" || /^Homo sapiens/i.test(name)) {
-          category = "Host DNA";
+        if (MTBC_TAXIDS.has(taxid) || MTBC_SPECIES_RE.test(name)) {
+          mtbcSpeciesFallback.push({ name, taxid, reads: cladeReads, pct, category: "Target (MTBC)" });
+        } else {
+          let category = "Contaminant";
+          if (/^Mycobacterium\b/i.test(name)) {
+            category = "Non-MTBC (NTM)";
+          } else if (taxid === "9606" || /^Homo sapiens/i.test(name)) {
+            category = "Host DNA";
+          }
+          nonMtbcSpecies.push({ name, taxid, reads: cladeReads, pct, category });
         }
-        speciesRows.push({ name, taxid, reads: cladeReads, pct, category });
       }
     }
   }
 
-  speciesRows.sort((a, b) => b.reads - a.reads);
-  const topSpecies = speciesRows.slice(0, 5);
-  if (unclassifiedReads > 0 && topSpecies.length < 5) {
-    topSpecies.push({
+  const combined = [...nonMtbcSpecies];
+  if (mtbcEntry) {
+    combined.push(mtbcEntry);
+  } else if (mtbcSpeciesFallback.length > 0) {
+    combined.push(...mtbcSpeciesFallback);
+  }
+  if (unclassifiedReads > 0) {
+    combined.push({
       name: "Unclassified",
       taxid: "0",
       reads: unclassifiedReads,
@@ -115,6 +127,9 @@ function parseKraken2ReportFile(reportPath, metrics = {}) {
       category: "Unclassified",
     });
   }
+
+  combined.sort((a, b) => b.reads - a.reads);
+  const topSpecies = combined.slice(0, 5);
 
   const nonMtbcPct =
     metrics.contamination_estimate_pct != null && methodIsKraken
@@ -126,7 +141,7 @@ function parseKraken2ReportFile(reportPath, metrics = {}) {
   const finalMtbcPct =
     mtbcPct != null ? mtbcPct : Math.max(0, Number((100 - nonMtbcPct - unclassifiedPct).toFixed(2)));
 
-  const ntmDetected = speciesRows.some((r) => r.category === "Non-MTBC (NTM)" && r.pct >= 0.5);
+  const ntmDetected = nonMtbcSpecies.some((r) => r.category === "Non-MTBC (NTM)" && r.pct >= 0.5);
   const status = nonMtbcPct > 5 ? "FAIL" : nonMtbcPct >= 2 ? "WARN" : "PASS";
 
   return {

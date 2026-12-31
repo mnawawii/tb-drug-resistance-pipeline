@@ -60,7 +60,13 @@ async function runCheck(cmd, args = ["--version"]) {
       env: getAugmentedEnv(),
       timeout: 6000,
     });
-    const out = (stdout || stderr || "").replace(/\0/g, "").trim().split("\n")[0] || "OK";
+    const lines = (stdout || stderr || "")
+      .replace(/\0/g, "")
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const versionLine = lines.find((l) => /version\s+\d/i.test(l));
+    const out = versionLine || lines[0] || "OK";
     return { ok: true, detail: out };
   } catch (err) {
     return {

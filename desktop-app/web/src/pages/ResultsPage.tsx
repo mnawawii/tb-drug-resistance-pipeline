@@ -163,7 +163,7 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
                 </div>
                 <div>
                   <span style={{ fontSize: 10, fontWeight: 600, color: "var(--subtle)", display: "block" }}>{t("10× COV", "CAKUPAN 10×")}</span>
-                  <strong className="mono" style={{ fontSize: 15, color: active.cov_10x < 95 ? "var(--err)" : "var(--ink)" }}>{active.cov_10x.toFixed(1)}%</strong>
+                  <strong className="mono" style={{ fontSize: 15, color: active.qc_flags.includes("LOW_GENOME_COV_10X") ? "var(--err)" : "var(--ink)" }}>{active.cov_10x.toFixed(1)}%</strong>
                 </div>
                 <div>
                   <span style={{ fontSize: 10, fontWeight: 600, color: "var(--subtle)", display: "block" }}>{t("QC STATUS", "STATUS QC")}</span>
@@ -182,10 +182,15 @@ export const ResultsPage: React.FC<Props> = ({ env, cohort, selectedSampleId, on
                     {active.qc_flags}
                   </p>
                   <p style={{ margin: 0, fontSize: 12.5, color: "var(--body)", lineHeight: 1.55 }}>
-                    {t(
-                      "Strict WGS thresholds require ≥30× depth, ≥90% mapped reads, and ≥95% genome ≥10× breadth. If this sample is targeted sequencing (tNGS/amplicon) or low-depth data, uncheck 'Strict WGS Quality Gate' in New Analysis and re-run.",
-                      "Ambang ketat WGS membutuhkan kedalaman ≥30×, read terpetakan ≥90%, dan cakupan genom ≥10× sebesar ≥95%. Jika sampel ini berasal dari sekuensing target (tNGS/amplikon) atau kedalaman rendah, hapus centang 'Gerbang Kualitas WGS Ketat' di Analisis Baru lalu jalankan ulang."
-                    )}
+                    {active.qc_flags.includes("CONTAMINATION_DETECTED")
+                      ? t(
+                          "Kraken2 detected >5% non-MTBC reads (e.g., oral/sputum flora or host DNA). Resistance profiling is blocked to prevent false variant calls. Inspect the Kraken2 breakdown below or re-run without Kraken2 if analyzing unpurified clinical sputum.",
+                          "Kraken2 mendeteksi >5% read non-MTBC (mis. flora saluran napas/sputum atau DNA host). Profil resistensi diblokir untuk mencegah panggilan mutasi palsu. Periksa rincian Kraken2 di bawah atau jalankan ulang tanpa Kraken2 jika memang menganalisis sampel sputum langsung."
+                        )
+                      : t(
+                          "Strict WGS thresholds require ≥30× depth, ≥90% mapped reads, and ≥95% genome ≥10× breadth. If this sample is targeted sequencing (tNGS/amplicon) or low-depth data, switch Assay to tNGS or uncheck 'Strict WGS Quality Gate' in New Analysis and re-run.",
+                          "Ambang ketat WGS membutuhkan kedalaman ≥30×, read terpetakan ≥90%, dan cakupan genom ≥10× sebesar ≥95%. Jika sampel ini berasal dari sekuensing target (tNGS/amplikon) atau kedalaman rendah, pilih mode Assay tNGS atau hapus centang 'Gerbang Kualitas WGS Ketat' di Analisis Baru lalu jalankan ulang."
+                        )}
                   </p>
                 </div>
               )}
