@@ -62,6 +62,7 @@ EOF
 process KRAKEN2_CONTAMINATION {
     tag "${sample_id}"
     label 'process_medium'
+    maxForks 1
     container 'quay.io/biocontainers/kraken2:2.17.2--pl5321h3be2455_0@sha256:db5d772d9df323cf0ddc644fb9793c0fca25b61f86469be42f1a9f5b903b9fdf'
 
     publishDir "${params.outdir}/qc/kraken2", mode: 'copy', pattern: "*.kraken2.report.txt"
@@ -80,6 +81,7 @@ process KRAKEN2_CONTAMINATION {
 
     kraken2 \\
         --db ${kraken2_db} \\
+        --memory-mapping \\
         --threads ${task.cpus} \\
         --paired \\
         --report ${sample_id}.kraken2.report.txt \\
